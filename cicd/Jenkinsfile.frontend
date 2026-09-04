@@ -1,0 +1,63 @@
+pipeline {
+    agent any
+    options { 
+        timestamps()                // 로그에 시간표시
+        disableConcurrentBuilds()   // 같은 job 동시 빌드 방지
+    }
+    triggers {
+        pollSCM('H/2 * * * *')   // 약 2분마다 Github 변경 확인 
+    }
+    environment {
+        // 환경변수 설정
+        IMAGE = 'linenb-frontend'    // 이미지 이름 
+    }
+    stages {
+        stage('Info') {
+            steps {
+                sh 'docker version'                 //  DooD 동작 확인
+                echo "Build #${env.BUILD_NUMBER}"   // Jenkins 내장 변수
+            }
+        }
+        stage('Build Image') {
+            // Phase-10: when { changeset } (스테이지 계층)  // frontend 관련 파일 변경시에만 실행
+            when { anyOf { changeset "frontend/**"; changeset "cicd/Jenkinsfile.frontend" } }
+            steps {
+                sh "docker build -t ${IMAGE}:${env.BUILD_NUMBER} -t ${IMAGE}:latest frontend"   // Dockerfile 경로 지정
+            }
+        }
+        stage('Deploy') {
+            // Phase-10: when { changeset } (스테이지 계층)  // frontend 관련 파일 변경시에만 실행
+            when { anyOf { changeset "frontend/**"; changeset "cicd/Jenkinsfile.frontend" } }
+            steps {
+                sh '''
+                    docker rm -f linenb-frontend || true
+                    docker run -d --name linenb-frontend \
+                      --network impl2_default \
+                      -p 8082:80 \
+                      linenb-frontend:latest
+                '''
+            }
+        }
+        stage('Smoke Test') {
+            // Phase-10: when { changeset } (스테이지 계층)  // frontend 관련 파일 변경시에만 실행
+            when { anyOf { changeset "frontend/**"; changeset "cicd/Jenkinsfile.frontend" } }
+            steps {
+                sh '''
+                    for i in $(seq 1 15); do
+                        if docker run --rm --network impl2_default curlimages/curl:latest \
+                                -sSf http://linenb-frontend:80/ -o /dev/null; then
+                            echo " -> frontend OK"; exit 0
+                        fi
+                        echo "  retry $i"; sleep 2
+                    done
+                    echo "-> frontend FAIL"; exit 1
+                '''
+            }
+        }
+    }
+
+    post {
+        success { echo "✅ ${IMAGE}:${env.BUILD_NUMBER} deployed on :8082" }
+        failure { echo '❌ failed' }
+    }
+}

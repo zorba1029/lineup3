@@ -1,0 +1,94 @@
+<svg viewBox="0 0 800 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="title desc">
+  <title id="title">linenb(라인이웃) AWS 배포 아키텍처</title>
+  <desc id="desc">라인이웃 모바일 웹의 AWS 배포 구조 high-level 다이어그램. 사용자 브라우저에서 두 경로로 분기 — 정적 자원은 CloudFront → S3, API 호출은 Route 53 → EC2(axum) → RDS MySQL. EC2는 Public Subnet, RDS는 Private Subnet, 모두 ap-northeast-2(서울) VPC 안.</desc>
+
+  <defs>
+    <marker id="arr-g" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#4A4A4A"/>
+    </marker>
+    <marker id="arr-o" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+      <path d="M0,0 L0,6 L9,3 z" fill="#C2410C"/>
+    </marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="400" y="28" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="17" font-weight="700" fill="#1A1A1A">linenb (라인이웃) — AWS 배포 아키텍처</text>
+  <text x="400" y="46" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" fill="#6B6B6B">Frontend (React/Vite) · Backend (Rust/axum) · DB (RDS MySQL) · ap-northeast-2 (Seoul)</text>
+
+  <!-- User Browser -->
+  <rect x="340" y="64" width="120" height="50" rx="6" fill="#FFFFFF" stroke="#4A4A4A" stroke-width="1.5"/>
+  <text x="400" y="84" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1A1A">사용자 브라우저</text>
+  <text x="400" y="100" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">모바일 웹 (480px)</text>
+
+  <!-- Browser → CloudFront -->
+  <path d="M370 114 L240 142" fill="none" stroke="#C2410C" stroke-width="2.2" marker-end="url(#arr-o)"/>
+  <text x="180" y="132" font-family="ui-monospace, monospace" font-size="10" font-weight="600" fill="#C2410C">정적 자원 (HTML/JS/CSS)</text>
+
+  <!-- Browser → DNS -->
+  <path d="M430 114 L560 142" fill="none" stroke="#C2410C" stroke-width="2.2" marker-end="url(#arr-o)"/>
+  <text x="525" y="132" font-family="ui-monospace, monospace" font-size="10" font-weight="600" fill="#C2410C">API 호출 (HTTPS)</text>
+
+  <!-- CloudFront -->
+  <rect x="140" y="146" width="200" height="74" rx="6" fill="#F4F1EA" stroke="#B8A888" stroke-width="1"/>
+  <text x="240" y="168" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1A1A">CloudFront (CDN)</text>
+  <text x="240" y="186" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">global edge · 자동 HTTPS</text>
+  <text x="240" y="203" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#4A4A4A">linenb.example.com</text>
+
+  <!-- DNS / Route 53 -->
+  <rect x="460" y="146" width="200" height="74" rx="6" fill="#F4F1EA" stroke="#B8A888" stroke-width="1"/>
+  <text x="560" y="168" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1A1A">Route 53 (DNS)</text>
+  <text x="560" y="186" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">A record → EC2 Elastic IP</text>
+  <text x="560" y="203" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#4A4A4A">api.linenb.example.com</text>
+
+  <!-- AWS Region container -->
+  <rect x="40" y="250" width="720" height="320" rx="10" fill="#FAF6EE" stroke="#C4A878" stroke-width="1.5"/>
+  <text x="58" y="272" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#8A6F4A">AWS Region: ap-northeast-2 (Seoul)</text>
+
+  <!-- S3 Bucket -->
+  <rect x="60" y="290" width="180" height="130" rx="6" fill="#FFFFFF" stroke="#B8B8B3" stroke-width="1"/>
+  <text x="150" y="312" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1A1A">S3 Bucket</text>
+  <text x="150" y="332" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">React/Vite 빌드 결과물</text>
+  <text x="150" y="349" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#4A4A4A">index.html · assets/</text>
+  <text x="150" y="372" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">public access 차단</text>
+  <text x="150" y="388" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">OAC로만 접근 허용</text>
+  <text x="150" y="408" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">SSE-S3 암호화</text>
+
+  <!-- CloudFront → S3 arrow -->
+  <path d="M240 220 Q240 255 200 290" fill="none" stroke="#4A4A4A" stroke-width="1.5" marker-end="url(#arr-g)"/>
+  <text x="245" y="265" font-family="ui-monospace, monospace" font-size="10" fill="#4A4A4A">OAC 서명</text>
+
+  <!-- VPC -->
+  <rect x="270" y="290" width="470" height="260" rx="8" fill="#F5EFDF" stroke="#B39660" stroke-width="1" stroke-dasharray="6,3"/>
+  <text x="285" y="310" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11.5" font-weight="600" fill="#8A6F4A">VPC · 10.0.0.0/16 · IGW + Route Tables</text>
+
+  <!-- Public Subnet -->
+  <rect x="290" y="324" width="430" height="100" rx="6" fill="#ECF3EC" stroke="#9CB89C" stroke-width="1"/>
+  <text x="304" y="343" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600" fill="#5A7A5A">Public Subnet · Elastic IP, IGW route</text>
+
+  <!-- EC2 -->
+  <rect x="320" y="352" width="380" height="62" rx="5" fill="#FFFFFF" stroke="#4A4A4A" stroke-width="1.5"/>
+  <text x="510" y="372" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1A1A">EC2 · Rust/axum 백엔드</text>
+  <text x="510" y="389" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">systemd · TLS 종료(Caddy/nginx) · JWT 인증</text>
+  <text x="510" y="406" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#4A4A4A">axum :8080 · /api/v1/{auth, requests, offers}</text>
+
+  <!-- Private Subnet -->
+  <rect x="290" y="438" width="430" height="100" rx="6" fill="#F3ECEC" stroke="#B89C9C" stroke-width="1"/>
+  <text x="304" y="457" font-family="ui-sans-serif, system-ui, sans-serif" font-size="11" font-weight="600" fill="#7A5A5A">Private Subnet · 인터넷 라우트 없음 · multi-AZ</text>
+
+  <!-- RDS -->
+  <rect x="320" y="466" width="380" height="62" rx="5" fill="#FFFFFF" stroke="#4A4A4A" stroke-width="1.5"/>
+  <text x="510" y="486" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="600" fill="#1A1A1A">RDS MySQL 8</text>
+  <text x="510" y="503" text-anchor="middle" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10.5" fill="#6B6B6B">db.t3.micro · public access NO · 자동 백업</text>
+  <text x="510" y="520" text-anchor="middle" font-family="ui-monospace, monospace" font-size="10.5" fill="#4A4A4A">tables: users · requests · offers</text>
+
+  <!-- DNS → EC2 arrow -->
+  <path d="M560 220 L560 352" fill="none" stroke="#C2410C" stroke-width="2.2" marker-end="url(#arr-o)"/>
+  <text x="568" y="336" font-family="ui-monospace, monospace" font-size="10" font-weight="600" fill="#C2410C">443 (HTTPS)</text>
+
+  <!-- EC2 → RDS arrow -->
+  <path d="M510 414 L510 466" fill="none" stroke="#4A4A4A" stroke-width="1.5" marker-end="url(#arr-g)"/>
+  <text x="518" y="445" font-family="ui-monospace, monospace" font-size="10" fill="#4A4A4A">3306 (SG inbound)</text>
+
+  <!-- Legend -->
+  <text x="40" y="592" font-family="ui-sans-serif, system-ui, sans-serif" font-size="10" fill="#8A6F4A">주황 = 사용자 트래픽 (HTTPS) · 회색 = 내부 통신/제어 (OAC, MySQL)</text>
+</svg>

@@ -1,184 +1,179 @@
-# CLAUDE.md ─ 라인이웃(옆집마켓) v2 프로젝트 컨텍스트
+# CLAUDE.md ─ 라인이웃(옆집마켓) impl3 : Kubernetes 실습 컨텍스트
 
 이 파일은 **Claude Code가 세션 시작 시 자동으로 읽는** 프로젝트 안내서다.
-코딩에 바로 들어갈 수 있도록 핵심만 정리했다.
 
-## 1. 프로젝트 한 줄
+## 1. 프로젝트 한 줄 / 이 repo의 정체
 
 같은 아파트 동·라인(예: 01라인 = 101·201·301·401·501호) 이웃 간 즉시 물품 대여 매칭 모바일 웹.
-**M7에서 Redis 기반 토큰 수명주기 완비** — httpOnly refresh 쿠키, rotation + 재사용 감지, 서버측 즉시 무효화.
+앱 기능은 **M7까지 완성**(Redis 기반 토큰 수명주기 — httpOnly refresh 쿠키, rotation + 재사용 감지, 즉시 무효화).
 
-이 repo(`zorba1029/lineup2`, private)는 M6 시점에 동결된 `zorba1029/lineup`(= `../impl`)에서
-git 이력째 분기한 후속 저장소다. **`../impl`은 수정 금지.**
+이 repo(`zorba1029/lineup3`, private)는 **Jenkins CI/CD를 완주한 `zorba1029/lineup2`(= `../impl2`)에서
+fork**한 후속 저장소다. **`../impl2`는 수정 금지** (Jenkins CI/CD 완성본 = 참조 전용).
 
-## 2. 필수 참조 문서 (반드시 먼저 읽기)
+> **impl3의 목적: 로컬 개발부터 CI/CD·배포까지 전 과정을 Kubernetes로 재구성하는 실습.**
+> 앱 소스(backend/frontend)는 그대로 두고, **배포·운영 방식만** k8s로 옮긴다.
+> 로컬 맥북 + **OrbStack 내장 Kubernetes**로 전부 진행한다.
 
-1. **`./PLAN2.md`** ─ M7 설계 & ADR (현재 아키텍처의 진실).
-   - ADR-1~5 (케이스 범위 / httpOnly 쿠키 / FE 범위 / **하이브리드: 세션 allowlist + access denylist** / repo 분리)
-   - §2 클레임(jti/sid/iat, UUIDv7) + Redis 키 4종 · §3 API 플로우(rotation/재사용 감지/fail-closed)
-   - §7 후속 항목 (미결정 + accept-as-is 이월분)
-2. **`./PLAN.md`** ─ M1~M6 종합 플랜 (도메인 엔티티, MySQL DDL, REST API, 화면 12개).
-3. **`./dev-m7-log.md`** ─ M7 태스크별 구현·리뷰 기록 (교훈 포함). M1~M6은 `dev-log.md`.
-4. **`./access-refresh-token2.md`** ─ M7 인증 구현 위치 참조 (file:line, 수명주기 플로우,
-   에러 계약, 테스트 맵). M6 stateless 시절은 `access-refresh-token.md`(역사 기록).
+계보: `lineup`(M6 동결, `../impl`) → `lineup2`(M7 + Jenkins CI/CD, `../impl2`) → **`lineup3`(k8s, 여기)**
+
+## 2. 필수 참조 문서
+
+**k8s 실습 (이번 단계)**
+1. **`./k8s/README.md`** ─ k8s 실습 로드맵·진행 로그 (착수 시 생성). 진행 상황의 진실.
+2. **`../impl2/cicd/README.md`** ─ 직전 단계(Jenkins CI/CD) 완주 기록 10 Phase. k8s로 옮길 때
+   "무엇을 왜 했는지" 대조용. `../impl2/docs/jenkins-setup.docx`는 그 종합 문서.
+
+**앱 도메인·인증 (그대로 유효)**
+3. **`./PLAN2.md`** ─ M7 인증 설계 & ADR (현재 아키텍처의 진실).
+4. **`./PLAN.md`** ─ M1~M6 종합 플랜 (도메인 엔티티, MySQL DDL, REST API, 화면 12개).
+5. **`./access-refresh-token2.md`** ─ M7 인증 구현 위치 참조 (file:line, 수명주기, 에러 계약, 테스트 맵).
+6. **`./dev-m7-log.md`** / `dev-log.md` ─ 구현·리뷰 기록.
 
 ## 3. 기술 스택
 
 | Layer | 의존성 |
 |---|---|
 | Frontend | React 18, TypeScript, Vite, Tailwind 3, React Router 6, TanStack Query 5, Zustand 4, react-hook-form, zod |
-| Backend  | Rust, axum 0.7, sqlx 0.8 (mysql), **redis 0.27 (ConnectionManager)**, jsonwebtoken 9, argon2 0.5, **uuid (v7)**, **axum-extra (cookie)**, tokio, tower-http, validator, dotenvy, tracing |
-| Store    | MySQL 8 (도메인) · **Redis 7 (세션/denylist — AOF 없음, 소멸 허용)** |
-| 빌드     | pnpm (FE), cargo (BE) |
+| Backend  | Rust, axum 0.7, sqlx 0.8 (mysql), redis 0.27 (ConnectionManager), jsonwebtoken 9, argon2 0.5, uuid (v7), axum-extra (cookie), tokio, tower-http, validator, dotenvy, tracing |
+| Store    | MySQL 8 (도메인) · Redis 7 (세션/denylist — AOF 없음, 소멸 허용) |
+| 빌드     | pnpm (FE), cargo (BE) · 멀티스테이지 Dockerfile (backend: rust→debian-slim / frontend: node→nginx) |
+| **플랫폼** | **Kubernetes (OrbStack 내장), kubectl, 매니페스트(YAML)** — 실습하며 확정 |
 
-## 4. 디렉토리 (현재 = M7 완료, main 머지됨)
+## 4. 디렉토리
 
 ```
-impl2/
-├── PLAN.md / PLAN2.md / README.md / CLAUDE.md
-├── dev-log.md / dev-m7-log.md / access-refresh-token.md
-├── docker-compose.yml          # mysql + redis + adminer
-├── .env.example
-├── infra/ · aws-deploy/        # 선행 repo(lineup)에서 완료한 AWS Terraform 산출물 보존
-├── backend/
-│   ├── migrations/0001_init.sql       # users / requests / offers (세션은 DB에 없음 — Redis)
-│   ├── tests/                  # #[sqlx::test] 통합 테스트 (라이브 MySQL root + Redis 필요)
-│   │   ├── common/mod.rs       # test_app(async, 테스트별 redis prefix) / call / call_full / 쿠키 헬퍼
-│   │   ├── {auth,requests,offers}_flow.rs
-│   │   ├── session_store.rs    # ✅ M7 — rotation CAS/revoke/watermark/denylist (5 tests)
-│   │   └── token_flow.rs       # ✅ M7 — rotation/재사용 감지/logout/세션 API/fail-closed (8 tests)
-│   └── src/
-│       ├── lib.rs              # build_app(state, cors) — AppState에 redis/redis_prefix/cookie 설정
-│       ├── main.rs / bin/seed.rs / config.rs / db.rs / error.rs
-│       ├── auth/
-│       │   ├── password.rs     # argon2 hash/verify
-│       │   ├── jwt.rs          # Claims { user_id, dong, line_no, kind, jti, sid, iat, exp }
-│       │   ├── extractor.rs    # AuthUser — JWT 검증 후 denylist/watermark 검사 (fail-closed)
-│       │   ├── session.rs      # ✅ M7 — SessionStore: Redis 키 4종의 유일한 접근 지점 (Lua CAS)
-│       │   └── cookie.rs       # ✅ M7 — refresh 쿠키 빌더 (HttpOnly/SameSite=Lax/Path 한정)
-│       ├── models/{user,request,offer}.rs
-│       ├── routes/
-│       │   ├── auth.rs         # signup/login/refresh(rotation)/logout/logout-all/sessions/me
-│       │   ├── requests.rs / offers.rs
-│       ├── tasks/expire.rs     # 60s interval (요청 72h 만료 — 토큰과 무관)
-│       └── util/{line,category}.rs
-└── frontend/src/
-    ├── components/auth/RequireAuth.tsx  # ✅ M7 — silent refresh 부트스트랩 (복원 중 스피너)
-    ├── components/{layout,modals,nudge,post,sheets,timer}/
-    ├── routes/ · features/{auth,requests,offers}/
-    └── lib/
-        ├── api.ts              # apiFetch: credentials include + 401 → 쿠키 refresh(in-flight 공유) → 재시도
-        ├── auth.ts             # ✅ M7 — access는 메모리 전용, persist(`linenb-auth-v2`)는 user만
-        └── categories / confirm / lastSeen / nudgePool / queryKeys / time / types / validation
+impl3/
+├── CLAUDE.md / PLAN.md / PLAN2.md / README.md
+├── dev-log.md / dev-m7-log.md / access-refresh-token{,2}.md
+├── k8s/                        # ⬅ 이번 단계 산출물 (매니페스트 + 로드맵). 착수 시 생성
+├── docker-compose.yml          # mysql + redis + adminer (로컬 인프라 — k8s 전환 대상)
+├── backend/                    # Rust axum + Dockerfile + .dockerignore
+│   ├── migrations/0001_init.sql
+│   ├── tests/                  # #[sqlx::test] 통합 (라이브 MySQL root + Redis 필요)
+│   └── src/{lib,main,config,db,error}.rs
+│       ├── auth/{password,jwt,extractor,session,cookie}.rs
+│       ├── models/ · routes/ · tasks/expire.rs · util/
+├── frontend/                   # React/Vite + Dockerfile(nginx) + nginx.conf
+│   └── src/{components,routes,features,lib}/
+├── cicd/                       # 📌 impl2에서 딸려온 Jenkins 실습 기록 (참조 전용, k8s와 무관)
+├── infra/ · aws-deploy/        # 📌 AWS Terraform 산출물 (참조 전용)
+└── docs/                       # JWT 가이드 · Jenkins 정리 문서 등
 ```
+
+> `cicd/`·`infra/`·`aws-deploy/`는 **이전 단계의 참조 자료**다. k8s 신규 작업은 전부 `k8s/`에서 한다.
 
 ## 5. 자주 쓰는 명령어
 
 ```bash
-# 0. env 준비 (1회)
+# ── 로컬 개발 (k8s 없이, 기존 방식) ─────────────────────────
 cp .env.example .env && cp .env.example backend/.env
+docker compose up -d mysql redis          # 3306 + 6379
+cd backend && cargo run                   # http://localhost:8080
+cd frontend && pnpm dev                   # http://localhost:5173
 
-# 1. 저장소 기동 (OrbStack)
-docker compose up -d mysql redis      # 3306 + 6379
-docker compose up -d adminer          # http://localhost:8081 (선택)
+# 테스트 (통합은 MySQL root + 라이브 Redis 필요)
+cargo test --lib                                                  # 단위 35
+DATABASE_URL=mysql://root:dev@localhost:3306/linenb cargo test    # 전체 64
+cargo clippy --all-targets -- -D warnings                         # 커밋 게이트
 
-# 2. 백엔드
-cd backend
-sqlx migrate run                      # (sqlx-cli 필요: cargo install sqlx-cli --no-default-features --features mysql)
-cargo run --bin seed                  # 데모 계정 hong/kim/lee/park (pw 1234)
-cargo run                             # http://localhost:8080
-cargo clippy --all-targets -- -D warnings
-
-# 3. 테스트 (통합은 MySQL root + 라이브 Redis 필요)
-cargo test --lib                                                  # 단위 35 (DB/Redis 불필요)
-DATABASE_URL=mysql://root:dev@localhost:3306/linenb cargo test    # 전체 64 (단위 35 + 통합 29)
-
-# 4. 프론트엔드
-cd frontend && pnpm dev               # http://localhost:5173 (/api → axum 프록시)
-pnpm typecheck && pnpm build
-
-# 5. 헬스체크
-curl http://localhost:8080/readyz     # → ready (MySQL + Redis 모두 정상일 때)
+# ── Kubernetes (OrbStack 내장) ──────────────────────────────
+# OrbStack 설정에서 Kubernetes 토글 ON 후:
+kubectl config current-context            # → orbstack
+kubectl get nodes
+kubectl get pods -A
+# (k8s/ 매니페스트 적용 명령은 실습 진행하며 이 절에 추가한다)
 ```
 
-## 6. 핵심 컨벤션
+## 6. 진행 방식 (실습 학습 — 중요)
 
-### 6.1 백엔드
+이 repo의 k8s 작업은 **사용자가 직접 손으로 익히는 실습**이다. impl2의 Jenkins 실습과 동일한 방식:
+
+- **Claude가 자동으로 다 처리하지 않는다.** 단계별로 하나씩, 사용자가 명령을 직접 실행하고
+  결과를 보고하면 다음 단계를 안내한다.
+- **매니페스트·설정 파일도 사용자가 직접 작성한다.** Claude는 "무엇을 왜 쓰는지"와 각 줄의 의미를
+  설명하고, 파일 생성은 사용자가. (노트·기록 문서는 Claude가 작성 가능)
+- 각 명령·개념은 **"왜 이렇게 하는가"** 를 표·다이어그램으로 곁들여 설명한다.
+- **실패도 학습 기회**로 삼는다 (impl2에서 `.dockerignore` 누락, pnpm 버전 충돌 등을 직접 겪으며 배움).
+- 진행 기록은 `k8s/`에 Phase별 노트로 남긴다 (impl2의 `cicd/` 구조를 따름).
+
+## 7. 핵심 컨벤션 (앱 — 그대로 유효)
+
+### 7.1 백엔드
 - 모든 핸들러는 `Result<Json<T>, AppError>` 반환. 에러 변환은 `?` 로 통일.
 - DB(SQL) 접근은 `routes/*.rs`에 inline. **단 Redis는 정반대 — 모든 Redis 명령은
-  `auth/session.rs`(SessionStore) 안에만 존재한다.** 키 스키마 정합성이 생명이라 캡슐화.
-  routes에서 Redis를 직접 부르는 코드를 추가하지 말 것.
-- 트랜잭션(특히 `POST /offers/:id/accept`): `BEGIN; SELECT ... FOR UPDATE` 패턴.
+  `auth/session.rs`(SessionStore) 안에만 존재.** routes에서 Redis 직접 호출 금지.
+- 트랜잭션(특히 `POST /offers/:id/accept`): `BEGIN; SELECT ... FOR UPDATE`.
 - **권한 격리는 모든 쿼리에 강제**: `JOIN users u ... WHERE u.dong = ? AND u.line_no = ?`
-- JWT 클레임: `{ user_id, dong, line_no, kind, jti, sid, iat, exp }` — jti/sid는 **UUIDv7**
-  (`Uuid::now_v7()`), iat/exp는 같은 `now`에서 계산.
-- `unit` 끝 두 자리에서 `line_no` 파싱: `util::line::extract("101호") → "01"`.
+- JWT 클레임 `{ user_id, dong, line_no, kind, jti, sid, iat, exp }` — jti/sid는 UUIDv7.
 
-### 6.2 M7 인증 컨벤션 (PLAN2 ADR — 위반 금지)
-- **refresh 토큰은 절대 body/localStorage에 노출하지 않는다.** httpOnly 쿠키
-  (`HttpOnly; SameSite=Lax; Path=/api/v1/auth; Max-Age=refresh TTL`)로만 이동. 빌더는 `auth/cookie.rs`.
-- **refresh는 1회용 (rotation).** 검증→교체는 SessionStore의 Lua CAS 안에서만 — 클라이언트측
-  read-then-write 금지 (TOCTOU). 옛 jti 재사용 = 탈취 신호 → 세션 family 전체 폐기 + 401 `token_reuse_detected`.
-- **fail-closed.** Redis 오류는 `From<RedisError> → ServiceUnavailable`(503)로 전파. 인증 계층에서
-  Redis 실패를 삼키고 통과시키는 코드를 절대 쓰지 말 것.
-- `extractor.rs`의 순수 함수 `extract()`는 Redis를 모른다 (단위 테스트 격리). 상태 검사
-  (denylist/watermark)는 `from_request_parts`에만.
-- 로그에 토큰 값/jti를 남기지 않는다 — user_id/sid까지만.
-- 세션 무효화 2계층: 개별 = `deny:jti`(TTL≤access TTL), 전체 = `deny:user` watermark
-  (`now+1` 저장 — 초 단위 동률 차단, PLAN2 §7).
-- 통합 테스트는 테스트별 랜덤 `redis_prefix`(`test:{uuid}:`)로 키스페이스 격리 — DB index 방식 금지.
+### 7.2 인증 컨벤션 (PLAN2 ADR — 위반 금지)
+- **refresh 토큰은 body/localStorage에 절대 노출 금지.** httpOnly 쿠키로만.
+- **refresh는 1회용(rotation).** 검증→교체는 SessionStore Lua CAS 안에서만 (TOCTOU 방지).
+  옛 jti 재사용 = 탈취 신호 → family 폐기 + 401 `token_reuse_detected`.
+- **fail-closed.** Redis 오류는 503으로 전파. 인증 계층에서 Redis 실패를 삼키지 말 것.
+- 로그에 토큰 값/jti 금지 — user_id/sid까지만.
+- 통합 테스트는 테스트별 랜덤 `redis_prefix`로 키스페이스 격리.
 
-### 6.3 프론트엔드
-- 모든 서버 상태는 TanStack Query. API 호출은 `lib/api.ts` 한 곳 (`credentials: 'include'` + 401 → 쿠키 refresh → 1회 재시도).
-- **access 토큰은 메모리 전용.** Zustand persist(`linenb-auth-v2`)는 user만 저장. 새로고침 복원은
-  `RequireAuth`의 silent refresh가 담당. **persist 스키마를 좁힐 땐 반드시 키 버전을 올릴 것**
-  (partialize는 쓰기만 제어 — 기존 저장분이 rehydrate로 되살아난다. M7에서 실제로 겪은 Critical).
-- 폼은 react-hook-form + zod. 모바일 퍼스트(`MobileShell` 480px). Tailwind 토큰은 `tailwind.config.ts`.
+### 7.3 프론트엔드
+- 서버 상태는 TanStack Query. API 호출은 `lib/api.ts` 한 곳.
+- **access 토큰은 메모리 전용.** persist(`linenb-auth-v2`)는 user만. 복원은 `RequireAuth` silent refresh.
+  **persist 스키마를 좁힐 땐 반드시 키 버전을 올릴 것** (M7에서 겪은 Critical).
 
-### 6.4 공통
-- TypeScript/Rust 모두 strict. `any` / `unwrap()` 금지 (src 한정 — 테스트는 허용).
-- `cargo clippy --all-targets -- -D warnings` clean이 커밋 게이트.
+### 7.4 공통
+- TypeScript/Rust strict. `any`/`unwrap()` 금지 (src 한정).
 - 한글 UI 텍스트는 컴포넌트 인라인. 시간은 서버 ISO 8601 UTC.
-- Post-M6 UI 폴리시(카테고리 칩 단일 톤, 3-tab 필터, PostCard indicator 등)는 PLAN.md·dev-log.md 참조.
 
-## 7. 위험 포인트
+## 8. 위험 포인트
 
 | 위험 | 한 줄 대응 |
 |---|---|
 | 동시 accept race | `BEGIN; SELECT ... FOR UPDATE` 후 status 검증 |
-| 동시 refresh race | SessionStore rotation Lua CAS — 검증·교체 원자화 |
+| 동시 refresh race | SessionStore rotation Lua CAS |
 | refresh 탈취 | rotation 1회용 + 재사용 감지 시 family 폐기 (RFC 9700) |
-| 폐기된 access 잔존 | extractor가 `deny:jti` + `deny:user` watermark 검사 (≤15분 창 차단) |
-| Redis 다운 | fail-closed 503 (인증 우회 불가) — `/readyz`에도 포함 |
+| 폐기된 access 잔존 | extractor가 `deny:jti` + `deny:user` watermark 검사 |
+| Redis 다운 | fail-closed 503 — `/readyz`에도 포함 |
 | 전화번호 노출 | `status='matched'` 일 때만 응답 직렬화에 포함 |
 | 이웃 격리 우회 | 모든 쿼리 `WHERE u.dong = ? AND u.line_no = ?` 강제 |
-| 72h 만료 누락 | tokio::interval 60s task + lazy 검사 |
-| FE 토큰 잔존 | localStorage에 토큰 저장 금지 — 메모리 + httpOnly 쿠키만 |
+| FE 토큰 잔존 | localStorage에 토큰 저장 금지 |
+| **k8s: 시크릿 평문** | Jenkinsfile 평문 실수 재발 금지 — **Secret** 사용 (impl2 회고 §3-2) |
 
-## 8. 현재 상태와 다음 phase
+## 9. 현재 상태와 다음 단계
 
-- **M1~M6 + M7 완료** — main 머지(`ac83efa`), 64/64 tests, clippy clean. lineup2에 push됨.
-- AWS PoC 배포(Terraform: CloudFront+S3 / EC2+RDS / Route53)는 **선행 repo lineup에서 완료·검증**.
-  산출물은 `infra/`·`aws-deploy/`에 보존 — 재사용 가능.
-- 다음 후보 (착수 시 사용자와 확정):
-  1. **PLAN2 §7 후속 항목** — refresh absolute cap(rolling 30일의 절대 상한), 유저당 세션 수 상한,
-     비밀번호 변경 시 전체 무효화, accept-as-is 이월분(revoke_all TTL 가드 등)
-  2. **Redis 포함 AWS 재배포** — EC2에 Redis 동거(간단) or ElastiCache(운영 정석), 쿠키
-     `Secure`/`Domain` 설정 (`COOKIE_SECURE=true`, cross-subdomain 시 `COOKIE_DOMAIN=.example.com`)
+- **앱**: M1~M7 완료 (64/64 tests, clippy clean). 소스는 impl2에서 그대로 가져옴.
+- **직전 단계(impl2)**: Jenkins CI/CD 10 Phase 완주 — DooD, 앱 컨테이너화, 테스트 게이트,
+  자동 배포, Poll SCM 트리거, 프론트 분리, monorepo 경로 필터. 기록은 `../impl2/cicd/`.
+- **이번 단계(impl3)**: 위 전부를 **Kubernetes로 재구성**. 아직 시작 전 — `k8s/` 미생성.
+
+### 개념 매핑 (impl2 → impl3에서 배울 것)
+
+| impl2 (Docker/Jenkins) | impl3 (Kubernetes) |
+|---|---|
+| `docker run` 컨테이너 | **Deployment → Pod** (재시작·복제 기본 제공) |
+| `-p 8080` 포트 공개 | **Service** + **Ingress** |
+| `--network impl2_default` 이름 통신 | **Service DNS** (자동) |
+| nginx 리버스 프록시 | **Ingress** (또는 nginx Deployment 유지) |
+| `-e JWT_SECRET=...` (평문) | **Secret** / ConfigMap |
+| mysql/redis 컨테이너 | **StatefulSet + PVC** |
+| `--restart unless-stopped` | Deployment 기본 제공 |
+| Jenkins가 `docker run`으로 배포 | `kubectl apply` / **Argo CD(GitOps)** |
+| 이미지 로컬에만 | 로컬(OrbStack) 또는 레지스트리 |
+
+> impl2 회고(`../impl2/cicd/phase-09-retrospective.md`)의 "실전 개선안"(재시작 정책·레지스트리·
+> 시크릿 관리)이 **k8s에선 대부분 기본기**다 — 그 부족함을 겪었기에 학습 동기가 명확하다.
 
 ### 워크플로
-branch → 구현(TDD) → 리뷰 → main 머지 → push (`zorba1029/lineup2`). M7은 Subagent-Driven
-Development(태스크별 구현·리뷰 에이전트 분리)로 진행했고 기록은 dev-m7-log.md에 있다.
+`k8s/` 로드맵 합의 → Phase별 실습(사용자 직접 실행) → 노트 기록 → 커밋·push (`zorba1029/lineup3`).
 
-## 9. 메모
+## 10. 메모
 
 - 카테고리 enum은 한글 그대로 DB 저장: `공구 | 주방 | 오락 | 전자기기 | 가전 | 기타`.
-- request `status`: `open | matched | expired | cancelled` / offer `status`: `pending | accepted | rejected | cancelled`.
-- 세션은 DB가 아니라 Redis: `sess:{sid}` HASH / `user_sess:{uid}` SET / `deny:jti:{jti}` / `deny:user:{uid}` — 전부 TTL 자멸 (백그라운드 청소 불필요).
+- request `status`: `open | matched | expired | cancelled` / offer: `pending | accepted | rejected | cancelled`.
+- 세션은 DB가 아니라 Redis: `sess:{sid}` / `user_sess:{uid}` / `deny:jti:{jti}` / `deny:user:{uid}` — 전부 TTL 자멸.
 - 본인 글에는 offer 불가 ─ 서버 강제 + UI 숨김 (이중 가드).
-- 단일 단지 + (동, 라인) 격리만 ─ 다단지 멀티테넌시는 v2.
 - 데모 계정: hong/kim/lee/park (pw 전부 1234, 같은 01라인).
+- 앱 이미지: `backend` 멀티스테이지(rust→debian-slim, ~106MB) / `frontend`(node→nginx, ~63MB).
+  frontend는 `VITE_API_BASE=/api/v1` 상대경로로 빌드 → 프록시 경유 (CORS 회피).
 
 ---
 
-막히면 PLAN2.md(인증)·PLAN.md(도메인)의 해당 절을 펴고, 진행 흐름 복기는 dev-m7-log.md → dev-log.md 순으로.
+막히면 k8s는 `k8s/README.md` → `../impl2/cicd/README.md`(대조), 앱은 PLAN2.md(인증)·PLAN.md(도메인) 순으로.

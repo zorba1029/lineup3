@@ -1,0 +1,79 @@
+# 라인이웃 — Kubernetes 실습 로드맵
+(Sep. 7, 2026)
+
+로컬 맥북(**OrbStack 내장 Kubernetes**)에서 앱(backend/frontend/mysql/redis)과 CI/CD를 **k8s로 재구성**하는
+실습 기록. 직전 단계(Jenkins CI/CD, `../impl2/cicd/`)와 같은 방식 — Claude는 가이드, 실행·매니페스트 작성은 사용자.
+
+## 목표
+
+- 앱 소스는 그대로, **배포·운영만 k8s로** 이전 (모놀리스 유지 — MSA 분할 안 함)
+- k8s 핵심 개념을 워크로드별로 체득: Deployment · Service · StatefulSet/PVC · ConfigMap/Secret ·
+  Job/CronJob · Ingress · probe · 롤링 업데이트
+- **backend replicas + Service 로드밸런싱**, 그리고 스케일링이 드러내는 **expire 태스크 중복 → CronJob** 함정
+- **GitOps CI/CD**: Jenkins(CI) + **Argo CD**(CD)
+
+## 확정된 설계 결정 (논의 결과)
+
+| 주제 | 결정 | 근거 |
+|---|---|---|
+| 순서 | **아래→위**: redis → mysql → backend → frontend → Ingress → CI/CD | 의존성 순서, 단순한 것부터 |
+| 서비스 구조 | **모놀리스 유지**, MSA 분할 안 함 | k8s 가치는 서비스 개수가 아님. `accept` 트랜잭션 원자성 보존. "modular monolith first" |
+| "많은 pod" | **replicas**(backend 3, frontend 2) + 워크로드 분리(Job/CronJob) → 15+ pod | MSA 없이도 충분 |
+| 스케일링 근거 | backend는 **Redis 세션 덕에 stateless** → `replicas: 3` 그냥 됨 | M7 설계의 k8s 관점 재해석 |
+| 함정 학습 | `tasks/expire.rs`가 replica마다 돎 → **CronJob 분리** | 실전 "싱글턴 작업" 문제 |
+| 이미지 공급 | 로컬 이미지(OrbStack 공유) → Phase 8 로컬 레지스트리 | Phase 1에서 공유 여부 **검증 필요** |
+| 노출 | port-forward → Service(LB) → **Ingress** 순 | impl2의 nginx `/api` 프록시가 Ingress 규칙으로 |
+| 데이터 | MySQL **StatefulSet+PVC**, k8s에 **새 DB** (자동 마이그레이션), seed는 **Job** | 기존 `.data/mysql` 안 가져옴 |
+| 설정/시크릿 | ConfigMap(비밀 아닌 것) / **Secret**(JWT_SECRET, DB pw) | impl2 평문 실수 재발 금지 |
+| 매니페스트 | 순수 YAML → **Kustomize** (Helm 안 함) | 원시 개념 먼저 |
+| CI/CD | **Jenkins = CI**(테스트·빌드·push·태그 갱신) / **Argo CD = CD**(GitOps 동기화) | 현재 업계 표준 분업 |
+| 태그 | 불변 태그(git SHA 또는 빌드번호). `latest` 안 씀 | k8s 안티패턴 회피 |
+| 네임스페이스 | `linenb` 전용 | 격리·정리 |
+
+## 아키텍처 (완성 시)
+
+```
+개발자 git push ─▶ GitHub(lineup3)
+                      │
+        ┌─────────────┴──────────────┐
+        ▼ (CI)                       ▼ (CD, GitOps)
+   Jenkins                       Argo CD (클러스터 상주)
+   테스트→빌드→registry push       k8s/ 매니페스트 감시 → 동기화
+   →k8s/ 태그 갱신 commit
+                                     │
+   ┌──── OrbStack Kubernetes · namespace linenb ────┐
+   │  Ingress ──/────▶ frontend (Deployment ×2)      │
+   │          ──/api─▶ backend  (Deployment ×3) ◀── Service 로드밸런싱
+   │                      │                          │
+   │                      ├─▶ mysql (StatefulSet+PVC) │
+   │                      └─▶ redis (Deployment)      │
+   │  CronJob: expire(72h 만료)   Job: seed           │
+   └─────────────────────────────────────────────────┘
+```
+
+## Phase 체크리스트
+
+- [ ] **Phase 1** — 클러스터 준비: OrbStack k8s ON, kubectl, namespace `linenb`, **로컬 이미지 공유 검증**
+- [ ] **Phase 2** — Redis: 첫 Deployment + Service (Pod/Deployment/Service/DNS 개념)
+- [ ] **Phase 3** — MySQL: StatefulSet + PVC + seed **Job**
+- [ ] **Phase 4** — Backend: Deployment + ConfigMap + **Secret** + readiness/liveness probe
+- [ ] **Phase 5** — 스케일링: `replicas: 3` + Service LB 확인 → expire 중복 발견 → **CronJob 분리** ★
+- [ ] **Phase 6** — Frontend: Deployment + Service
+- [ ] **Phase 7** — Ingress: nginx-ingress, `/api` 라우팅, 롤링 업데이트 관찰
+- [ ] **Phase 8** — 레지스트리: 로컬 `registry:2`, 불변 태그 습관
+- [ ] **Phase 9** — CI/CD: Jenkins(CI) + **Argo CD**(CD)
+- [ ] **Phase 10** — Kustomize: dev/prod 오버레이 (선택)
+- [ ] **Phase 11** — 회고
+
+각 Phase는 `k8s/phase-NN-*.md` 노트 + 매니페스트(`k8s/` 하위)로 남긴다.
+
+## 진행 방식
+
+- 단계별로 하나씩. 사용자가 직접 실행·작성, Claude는 설명·안내. (CLAUDE.md §6)
+- 실패는 막지 않고 겪은 뒤 원인을 짚는다.
+
+## 진행 로그
+
+| 날짜 | Phase | 내용 |
+|---|---|---|
+| 2026-09-0x | 0 | impl2에서 fork(lineup3). 무관 자산 제거(cicd/aws/docs/infra/히스토리). 설계 논의·확정(위 표). 로드맵 합의 |

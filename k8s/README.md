@@ -54,7 +54,7 @@
 ## Phase 체크리스트
 
 - [x] **Phase 1** — 클러스터 준비: OrbStack k8s ON, kubectl, namespace `linenb`, **로컬 이미지 공유 검증** → [`phase-01-cluster.md`](phase-01-cluster.md)
-- [ ] **Phase 2** — Redis: 첫 Deployment + Service (Pod/Deployment/Service/DNS 개념)
+- [x] **Phase 2** — Redis: 첫 Deployment + Service (Pod/Deployment/Service/DNS 개념) → [`phase-02-redis.md`](phase-02-redis.md)
 - [ ] **Phase 3** — MySQL: StatefulSet + PVC + seed **Job**
 - [ ] **Phase 4** — Backend: Deployment + ConfigMap + **Secret** + readiness/liveness probe
 - [ ] **Phase 5** — 스케일링: `replicas: 3` + Service LB 확인 → expire 중복 발견 → **CronJob 분리** ★
@@ -92,3 +92,4 @@ k8s/
 |---|---|---|
 | 2026-09-0x | 0 | impl2에서 fork(lineup3). 무관 자산 제거(cicd/aws/docs/infra/히스토리). 설계 논의·확정(위 표). 로드맵 합의 |
 | 2026-09-07 | 1 | OrbStack k8s ON(k3s 1.35.6, docker 런타임). kubectl 1.33→1.35.8(brew @1.35 alias). ns `linenb`. **로컬 이미지 공유 검증 성공**(`already present on machine`). 부수 발견: frontend 이미지 CrashLoop — nginx 업스트림 `linenb-backend` DNS 실패 → Phase 6 결정 |
+| 2026-09-07 | 2 | Redis Deployment(1)+ClusterIP Service `redis`. DNS `redis.linenb.svc.cluster.local`→ClusterIP 확인, 일회용 Pod에서 `redis-cli -h redis ping` PONG. Pod 삭제→RS가 1초 내 재생성, EndpointSlice 자동 갱신 관찰. 실수: template 들여쓰기(→`unknown field spec.selector.template`) |

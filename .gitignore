@@ -37,3 +37,6 @@ Thumbs.db
 # 도구 스크래치 (세션 상태 — 커밋 금지)
 .superpowers/
 .omc/
+# k8s Secret 실제 값 — 클러스터에만 apply, 커밋 금지 (example만 커밋)
+k8s/manifests/**/secret.yaml
+

@@ -55,8 +55,8 @@
 
 - [x] **Phase 1** — 클러스터 준비: OrbStack k8s ON, kubectl, namespace `linenb`, **로컬 이미지 공유 검증** → [`phase-01-cluster.md`](phase-01-cluster.md)
 - [x] **Phase 2** — Redis: 첫 Deployment + Service (Pod/Deployment/Service/DNS 개념) → [`phase-02-redis.md`](phase-02-redis.md)
-- [ ] **Phase 3** — MySQL: StatefulSet + PVC + seed **Job**
-- [ ] **Phase 4** — Backend: Deployment + ConfigMap + **Secret** + readiness/liveness probe
+- [x] **Phase 3** — MySQL: StatefulSet + PVC + **Secret** (seed Job은 Phase 4로) → [`phase-03-mysql.md`](phase-03-mysql.md)
+- [ ] **Phase 4** — Backend: Deployment + ConfigMap + **Secret** + readiness/liveness probe + seed **Job**(Dockerfile에 `--bin seed` 추가)
 - [ ] **Phase 5** — 스케일링: `replicas: 3` + Service LB 확인 → expire 중복 발견 → **CronJob 분리** ★
 - [ ] **Phase 6** — Frontend: Deployment + Service
 - [ ] **Phase 7** — Ingress: nginx-ingress, `/api` 라우팅, 롤링 업데이트 관찰
@@ -84,7 +84,9 @@ k8s/
 | 발견 Phase | 결정할 Phase | 내용 |
 |---|---|---|
 | 1 | 6 | frontend nginx가 시작 시 `linenb-backend` DNS를 요구 → backend Service 이름을 맞춰 이미지 무수정으로 갈지, Ingress가 `/api`를 맡고 프록시를 걷어낼지 |
-| 1 | 3 | PVC StorageClass가 k3s 기본 `local-path`인지 확인 |
+| ~~1~~ | ~~3~~ | ~~PVC StorageClass~~ → 확인: `local-path (default)`, Reclaim Delete, WaitForFirstConsumer |
+| 3 | 4 | seed Job: 마이그레이션(backend 기동) 선행 + Dockerfile에 `--bin seed` 추가 후 Job |
+| 3 | 9 | Secret은 git 미커밋(`**/secret.yaml` ignore, `.yaml.example`만) → Argo CD 동기화 대상 아님. 선주입 방식의 한계·대안(Sealed Secrets 등) |
 
 ## 진행 로그
 
@@ -93,3 +95,4 @@ k8s/
 | 2026-09-0x | 0 | impl2에서 fork(lineup3). 무관 자산 제거(cicd/aws/docs/infra/히스토리). 설계 논의·확정(위 표). 로드맵 합의 |
 | 2026-09-07 | 1 | OrbStack k8s ON(k3s 1.35.6, docker 런타임). kubectl 1.33→1.35.8(brew @1.35 alias). ns `linenb`. **로컬 이미지 공유 검증 성공**(`already present on machine`). 부수 발견: frontend 이미지 CrashLoop — nginx 업스트림 `linenb-backend` DNS 실패 → Phase 6 결정 |
 | 2026-09-07 | 2 | Redis Deployment(1)+ClusterIP Service `redis`. DNS `redis.linenb.svc.cluster.local`→ClusterIP 확인, 일회용 Pod에서 `redis-cli -h redis ping` PONG. Pod 삭제→RS가 1초 내 재생성, EndpointSlice 자동 갱신 관찰. 실수: template 들여쓰기(→`unknown field spec.selector.template`) |
+| 2026-09-07 | 3 | MySQL StatefulSet(`mysql-0`)+headless Service+PVC `data-mysql-0`(local-path). Secret `mysql-secret`(git 제외, example만 커밋). 접속·utf8mb4·**Pod 삭제 후 데이터 생존** 확인. base64≠암호화, last-applied 평문 잔존, compose `command`=k8s `args` 함정. seed Job → Phase 4 |

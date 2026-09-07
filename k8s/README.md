@@ -53,7 +53,7 @@
 
 ## Phase 체크리스트
 
-- [ ] **Phase 1** — 클러스터 준비: OrbStack k8s ON, kubectl, namespace `linenb`, **로컬 이미지 공유 검증**
+- [x] **Phase 1** — 클러스터 준비: OrbStack k8s ON, kubectl, namespace `linenb`, **로컬 이미지 공유 검증** → [`phase-01-cluster.md`](phase-01-cluster.md)
 - [ ] **Phase 2** — Redis: 첫 Deployment + Service (Pod/Deployment/Service/DNS 개념)
 - [ ] **Phase 3** — MySQL: StatefulSet + PVC + seed **Job**
 - [ ] **Phase 4** — Backend: Deployment + ConfigMap + **Secret** + readiness/liveness probe
@@ -65,15 +65,30 @@
 - [ ] **Phase 10** — Kustomize: dev/prod 오버레이 (선택)
 - [ ] **Phase 11** — 회고
 
-각 Phase는 `k8s/phase-NN-*.md` 노트 + 매니페스트(`k8s/` 하위)로 남긴다.
+각 Phase는 `k8s/phase-NN-*.md` 노트 + 매니페스트로 남긴다. 디렉토리 규칙(Phase 1에서 확정):
+
+```
+k8s/
+├── README.md · phase-NN-*.md   # 문서
+├── experiments/                # 검증·실험용 YAML (Argo CD 경로 밖)
+└── manifests/                  # ⬅ Argo CD가 감시할 경로. namespace.yaml + 컴포넌트별 하위 디렉토리
+```
 
 ## 진행 방식
 
 - 단계별로 하나씩. 사용자가 직접 실행·작성, Claude는 설명·안내. (CLAUDE.md §6)
 - 실패는 막지 않고 겪은 뒤 원인을 짚는다.
 
+## 열린 결정 (다음 Phase에서 확정)
+
+| 발견 Phase | 결정할 Phase | 내용 |
+|---|---|---|
+| 1 | 6 | frontend nginx가 시작 시 `linenb-backend` DNS를 요구 → backend Service 이름을 맞춰 이미지 무수정으로 갈지, Ingress가 `/api`를 맡고 프록시를 걷어낼지 |
+| 1 | 3 | PVC StorageClass가 k3s 기본 `local-path`인지 확인 |
+
 ## 진행 로그
 
 | 날짜 | Phase | 내용 |
 |---|---|---|
 | 2026-09-0x | 0 | impl2에서 fork(lineup3). 무관 자산 제거(cicd/aws/docs/infra/히스토리). 설계 논의·확정(위 표). 로드맵 합의 |
+| 2026-09-07 | 1 | OrbStack k8s ON(k3s 1.35.6, docker 런타임). kubectl 1.33→1.35.8(brew @1.35 alias). ns `linenb`. **로컬 이미지 공유 검증 성공**(`already present on machine`). 부수 발견: frontend 이미지 CrashLoop — nginx 업스트림 `linenb-backend` DNS 실패 → Phase 6 결정 |

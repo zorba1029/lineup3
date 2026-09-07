@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: local-image-test
+  namespace: linenb
+spec:
+  containers:
+  - name: web
+    image: linenb-frontend:9
+    imagePullPolicy: Never
+    ports:
+    - containerPort: 80

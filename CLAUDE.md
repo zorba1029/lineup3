@@ -32,7 +32,7 @@
 | Backend  | Rust, axum 0.7, sqlx 0.8 (mysql), redis 0.27, jsonwebtoken 9, argon2, uuid v7, tokio |
 | Store    | MySQL 8 (도메인) · Redis 7 (세션/denylist — AOF 없음) |
 | 이미지   | 멀티스테이지 Dockerfile — backend: rust→debian-slim(~106MB) / frontend: node→nginx(~63MB) |
-| **플랫폼** | **Kubernetes (OrbStack 내장) · kubectl 1.33 (Kustomize 내장) · Argo CD (Phase 9)** |
+| **플랫폼** | **Kubernetes (OrbStack 내장 k3s 1.35) · kubectl 1.35 (brew `kubernetes-cli@1.35` alias, Kustomize 내장) · Argo CD (Phase 9)** |
 
 ## 4. 디렉토리 (정리 완료 — k8s 집중)
 
@@ -91,7 +91,7 @@ kubectl get nodes ; kubectl get pods -A
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (64/64 tests). **k8s: 시작 전** — `k8s/` 로드맵만 확정된 상태.
+- **앱**: M1~M7 완료 (64/64 tests). **k8s: Phase 1 완료**(클러스터·ns·로컬 이미지 공유 검증) — 다음은 Phase 2 Redis. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인

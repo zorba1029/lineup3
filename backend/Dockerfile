@@ -6,7 +6,8 @@ WORKDIR /app
 COPY . .
 
 # release 바이너리 빌드 (서버만; seed는 필요시 --bin seed 추가)
-RUN cargo build --release --bin linenb-backend
+# RUN cargo build --release --bin linenb-backend
+RUN cargo build --release --bin linenb-backend --bin seed
 
 # ===== Stage 2: runtime - 바이너리만 담은 슬림 이미지 =====
 FROM debian:bookworm-slim
@@ -14,6 +15,8 @@ WORKDIR /app
 
 # builder에서 검파일된 바이너리만 가져온다
 COPY --from=builder /app/target/release/linenb-backend /usr/local/bin/linenb-backend
+# (추가)
+COPY --from=builder /app/target/release/seed /usr/local/bin/seed
 
 EXPOSE 8080
 CMD ["linenb-backend"]

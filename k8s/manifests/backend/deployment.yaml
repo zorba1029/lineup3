@@ -4,7 +4,7 @@ metadata:
   name: backend
   namespace: linenb
 spec:
-  replicas: 1
+  replicas: 3
   selector:
     matchLabels:
       app: backend
@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: linenb-backend:7213ff1
+          image: linenb-backend:b4336e3
           ports:
             - name: http
               containerPort: 8080

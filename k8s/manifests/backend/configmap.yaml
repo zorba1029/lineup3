@@ -10,3 +10,5 @@ data:
   JWT_ACCESS_TTL_SEC: "900"
   JWT_REFRESH_TTL_SEC: "2592000"
   RUST_LOG: info,sqlx=warn,tower_http=info
+  # RUST_LOG: info,sqlx=warn,sqlx::query=debug,tower_http=debug
+  EXPIRE_TASK: "false"

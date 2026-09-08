@@ -57,7 +57,7 @@
 - [x] **Phase 2** — Redis: 첫 Deployment + Service (Pod/Deployment/Service/DNS 개념) → [`phase-02-redis.md`](phase-02-redis.md)
 - [x] **Phase 3** — MySQL: StatefulSet + PVC + **Secret** (seed Job은 Phase 4로) → [`phase-03-mysql.md`](phase-03-mysql.md)
 - [x] **Phase 4** — Backend: Deployment + ConfigMap + **Secret** + readiness/liveness probe + seed **Job**(이미지 `7213ff1`, git SHA 태그) → [`phase-04-backend.md`](phase-04-backend.md)
-- [ ] **Phase 5** — 스케일링: `replicas: 3` + Service LB 확인 → expire 중복 발견 → **CronJob 분리** ★
+- [x] **Phase 5** — 스케일링: `replicas: 3` + Service LB 확인 → expire 중복 발견 → **CronJob 분리** ★ (이미지 `b4336e3`) → [`phase-05-scaling.md`](phase-05-scaling.md)
 - [ ] **Phase 6** — Frontend: Deployment + Service
 - [ ] **Phase 7** — Ingress: nginx-ingress, `/api` 라우팅, 롤링 업데이트 관찰
 - [ ] **Phase 8** — 레지스트리: 로컬 `registry:2`, 불변 태그 습관
@@ -99,3 +99,4 @@ k8s/
 | 2026-09-07 | 2 | Redis Deployment(1)+ClusterIP Service `redis`. DNS `redis.linenb.svc.cluster.local`→ClusterIP 확인, 일회용 Pod에서 `redis-cli -h redis ping` PONG. Pod 삭제→RS가 1초 내 재생성, EndpointSlice 자동 갱신 관찰. 실수: template 들여쓰기(→`unknown field spec.selector.template`) |
 | 2026-09-07 | 3 | MySQL StatefulSet(`mysql-0`)+headless Service+PVC `data-mysql-0`(local-path). Secret `mysql-secret`(git 제외, example만 커밋). 접속·utf8mb4·**Pod 삭제 후 데이터 생존** 확인. base64≠암호화, last-applied 평문 잔존, compose `command`=k8s `args` 함정. seed Job → Phase 4 |
 | 2026-09-08 | 4 | backend Deployment+Service `backend`, ConfigMap+Secret(`$(MYSQL_PASSWORD)` 조립로 중복 제거). **probe 유무 대비 실험**(MySQL 다운: Endpoint 유지 vs `ready=false`), 롤아웃 정지 안전장치 관찰. Dockerfile에 seed 추가 → **impl3 첫 이미지 `7213ff1`** → seed Job → 로그인 200. 실수: `BATABASE_URL`, `sqlx=wran` |
+| 2026-09-08 | 5 | backend replicas 3. ConfigMap env 미반영 체험→`rollout restart`. 클러스터 내 curl로 LB 4:3:2·전부 200(Redis 세션). `sqlx::query=debug`로 **UPDATE 분당 3회** 확인(`logs -l`은 `--tail=10` 함정). 앱에 `run_once`+`EXPIRE_TASK`+`--bin expire`(TDD, 70 tests) → CronJob `expire` 매분 1회, backend UPDATE 0. 이미지 `b4336e3` |

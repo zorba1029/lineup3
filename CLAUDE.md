@@ -57,8 +57,8 @@ impl3/
 # ── 로컬 개발 (k8s 없이) ─────────────────────────────────
 docker compose up -d mysql redis          # 3306 + 6379
 cd backend && cargo run                   # :8080   /  cd frontend && pnpm dev  # :5173
-cargo test --lib                                                  # 단위 35
-DATABASE_URL=mysql://root:dev@localhost:3306/linenb cargo test    # 전체 64
+cargo test --lib                                                  # 단위 39
+DATABASE_URL=mysql://root:dev@localhost:3306/linenb cargo test    # 전체 70 (MySQL root + Redis 필요 — k8s의 것을 port-forward해도 됨)
 cargo clippy --all-targets -- -D warnings                         # 커밋 게이트
 
 # ── Kubernetes (OrbStack 내장) ──────────────────────────
@@ -91,7 +91,7 @@ kubectl get nodes ; kubectl get pods -A
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (64/64 tests). **k8s: Phase 1~4 완료**(클러스터 · Redis · MySQL StatefulSet · backend+probe+seed, 앱이 k8s에서 로그인까지 동작) — 다음은 Phase 5 스케일링(replicas 3 → expire 중복 → CronJob). 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~5 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · **expire CronJob 분리**) — 다음은 Phase 6 frontend. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인
@@ -120,7 +120,7 @@ kubectl get nodes ; kubectl get pods -A
 - 데모 계정: hong/kim/lee/park (pw 1234, 같은 01라인). 카테고리 enum 한글 저장.
 - 세션은 Redis: `sess:{sid}` / `user_sess:{uid}` / `deny:jti:{jti}` / `deny:user:{uid}` — TTL 자멸.
 - backend는 시작 시 `sqlx::migrate!`로 자동 마이그레이션 → k8s에서 새 DB여도 됨. seed는 `--bin seed`.
-- `tasks/expire.rs` = 60초 tokio interval(요청 72h 만료). **replica마다 돈다** → Phase 5 CronJob 대상.
+- `tasks/expire.rs` = `run_once`(1회 UPDATE) + 60초 루프 `spawn`. 루프는 `EXPIRE_TASK`(기본 true)로 끔. k8s에서는 `EXPIRE_TASK=false` + CronJob `expire`(`--bin expire`, 매분)가 담당 — Phase 5에서 replica 중복 해결.
 - frontend는 `VITE_API_BASE=/api/v1` 상대경로 빌드 → nginx `/api` 프록시. Ingress 도입 시 재검토.
 
 ---

@@ -91,7 +91,7 @@ kubectl get nodes ; kubectl get pods -A
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (64/64 tests). **k8s: Phase 1 완료**(클러스터·ns·로컬 이미지 공유 검증) — 다음은 Phase 2 Redis. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (64/64 tests). **k8s: Phase 1~4 완료**(클러스터 · Redis · MySQL StatefulSet · backend+probe+seed, 앱이 k8s에서 로그인까지 동작) — 다음은 Phase 5 스케일링(replicas 3 → expire 중복 → CronJob). 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인

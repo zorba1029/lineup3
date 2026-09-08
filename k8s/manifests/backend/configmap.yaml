@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: linenb
+data:
+  REDIS_URL: redis://redis:6379
+  BIND_ADDR: 0.0.0.0:8080
+  CORS_ORIGIN: http://localhost:5173
+  JWT_ACCESS_TTL_SEC: "900"
+  JWT_REFRESH_TTL_SEC: "2592000"
+  RUST_LOG: info,sqlx=warn,tower_http=info

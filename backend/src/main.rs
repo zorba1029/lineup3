@@ -15,7 +15,7 @@ async fn main() -> anyhow::Result<()> {
                 .unwrap_or_else(|_| "info,sqlx=warn,tower_http=info".into()),
         )
         //-- RFC 3339 타임스탬프, 로컬타임으로 로그메시지 시간 표시/기록
-        .with_timer(tracing_subscriber::fmt::time::ChronoLocal::rfc_3339()) 
+        .with_timer(tracing_subscriber::fmt::time::ChronoLocal::rfc_3339())
         .init();
 
     let cfg = config::load()?;
@@ -40,7 +40,11 @@ async fn main() -> anyhow::Result<()> {
         cookie_domain: cfg.cookie_domain,
     };
 
-    tasks::expire::spawn(state.db.clone());
+    if cfg.expire_task {
+        tasks::expire::spawn(state.db.clone());
+    } else {
+        tracing::info!("expire task disabled (EXPIRE_TASK=false) — external scheduler expected");
+    }
 
     let origin: HeaderValue = cfg
         .cors_origin

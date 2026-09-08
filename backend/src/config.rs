@@ -13,6 +13,8 @@ pub struct Config {
     pub redis_url: String,
     pub cookie_secure: bool,
     pub cookie_domain: Option<String>,
+    /// 서버 프로세스 안에서 expire 루프를 돌릴지. k8s에서는 false로 두고 CronJob(`--bin expire`)이 담당.
+    pub expire_task: bool,
 }
 
 pub fn load() -> anyhow::Result<Config> {
@@ -26,6 +28,7 @@ pub fn load() -> anyhow::Result<Config> {
         redis_url: std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://localhost:6379".into()),
         cookie_secure: parse_or("COOKIE_SECURE", false),
         cookie_domain: std::env::var("COOKIE_DOMAIN").ok().filter(|s| !s.is_empty()),
+        expire_task: parse_or("EXPIRE_TASK", true),
     })
 }
 
@@ -34,4 +37,40 @@ fn parse_or<T: std::str::FromStr>(key: &str, default: T) -> T {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(default)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_or;
+
+    // 키 이름을 유일하게 잡아 다른 테스트와 env가 겹치지 않게 한다.
+    #[test]
+    fn parse_or_bool_uses_default_when_unset() {
+        std::env::remove_var("LINENB_TEST_FLAG_UNSET");
+        assert!(parse_or("LINENB_TEST_FLAG_UNSET", true));
+        assert!(!parse_or("LINENB_TEST_FLAG_UNSET", false));
+    }
+
+    #[test]
+    fn parse_or_bool_reads_false_and_true() {
+        std::env::set_var("LINENB_TEST_FLAG_FALSE", "false");
+        std::env::set_var("LINENB_TEST_FLAG_TRUE", "true");
+        assert!(!parse_or("LINENB_TEST_FLAG_FALSE", true));
+        assert!(parse_or("LINENB_TEST_FLAG_TRUE", false));
+    }
+
+    #[test]
+    fn parse_or_bool_falls_back_on_garbage() {
+        std::env::set_var("LINENB_TEST_FLAG_GARBAGE", "yes");
+        assert!(parse_or("LINENB_TEST_FLAG_GARBAGE", true));
+    }
+
+    #[test]
+    fn load_reads_expire_task_switch() {
+        std::env::set_var("DATABASE_URL", "mysql://x");
+        std::env::set_var("JWT_SECRET", "s");
+        std::env::set_var("EXPIRE_TASK", "false");
+        let cfg = super::load().unwrap();
+        assert!(!cfg.expire_task);
+    }
 }

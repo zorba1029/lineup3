@@ -32,7 +32,7 @@
 | Backend  | Rust, axum 0.7, sqlx 0.8 (mysql), redis 0.27, jsonwebtoken 9, argon2, uuid v7, tokio |
 | Store    | MySQL 8 (도메인) · Redis 7 (세션/denylist — AOF 없음) |
 | 이미지   | 멀티스테이지 Dockerfile — backend: rust→debian-slim(~106MB) / frontend: node→nginx(~63MB) |
-| **플랫폼** | **Kubernetes (OrbStack 내장 k3s 1.35) · kubectl 1.35 (brew `kubernetes-cli@1.35` alias, Kustomize 내장) · Argo CD (Phase 9)** |
+| **플랫폼** | **Kubernetes (OrbStack 내장 k3s 1.35) · kubectl 1.35 (brew `kubernetes-cli@1.35` alias, Kustomize 내장) · Gateway API + Envoy Gateway 1.9 (Phase 7) · Argo CD (Phase 9)** |
 
 ## 4. 디렉토리 (정리 완료 — k8s 집중)
 
@@ -91,7 +91,7 @@ kubectl get nodes ; kubectl get pods -A
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~6 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 + LoadBalancer — **브라우저 `http://192.168.139.2`로 전 경로 동작**) — 다음은 Phase 7 Ingress. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) — 다음은 Phase 8 레지스트리. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인
@@ -105,9 +105,9 @@ kubectl get nodes ; kubectl get pods -A
 | impl2 (Docker/Jenkins) | impl3 (Kubernetes) |
 |---|---|
 | `docker run` | Deployment → Pod |
-| `-p 8080` | Service + Ingress |
+| `-p 8080` | Service + Gateway API |
 | `--network` 이름 통신 | Service DNS |
-| nginx 리버스 프록시 | Ingress |
+| nginx 리버스 프록시 | Gateway + HTTPRoute (ingress-nginx 은퇴 → Ingress 안 씀) |
 | `-e JWT_SECRET=…` 평문 | Secret / ConfigMap |
 | mysql/redis 컨테이너 | StatefulSet + PVC |
 | Jenkins가 `docker run` 배포 | Argo CD GitOps 동기화 |
@@ -121,7 +121,7 @@ kubectl get nodes ; kubectl get pods -A
 - 세션은 Redis: `sess:{sid}` / `user_sess:{uid}` / `deny:jti:{jti}` / `deny:user:{uid}` — TTL 자멸.
 - backend는 시작 시 `sqlx::migrate!`로 자동 마이그레이션 → k8s에서 새 DB여도 됨. seed는 `--bin seed`.
 - `tasks/expire.rs` = `run_once`(1회 UPDATE) + 60초 루프 `spawn`. 루프는 `EXPIRE_TASK`(기본 true)로 끔. k8s에서는 `EXPIRE_TASK=false` + CronJob `expire`(`--bin expire`, 매분)가 담당 — Phase 5에서 replica 중복 해결.
-- frontend는 `VITE_API_BASE=/api/v1` 상대경로 빌드 → nginx `/api` 프록시(업스트림 `backend:8080` = k8s Service 이름, Phase 6). Ingress 도입 시 재검토.
+- frontend는 `VITE_API_BASE=/api/v1` 상대경로 빌드. k8s에서는 Gateway HTTPRoute가 `/api`를 backend로 직접 보내므로 nginx `/api` 프록시(업스트림 `backend:8080`)는 안 타는 경로 — 로컬 docker/port-forward용으로만 남김.
 
 ---
 

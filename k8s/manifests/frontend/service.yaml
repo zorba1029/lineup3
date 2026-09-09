@@ -4,7 +4,8 @@ metadata:
   name: frontend
   namespace: linenb
 spec:
-  type: LoadBalancer
+  # for Phase 7, using Gateway API (Envoy Gateway) 
+  # type: LoadBalancer
   selector:
     app: frontend
   ports:

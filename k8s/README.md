@@ -22,7 +22,7 @@
 | 스케일링 근거 | backend는 **Redis 세션 덕에 stateless** → `replicas: 3` 그냥 됨 | M7 설계의 k8s 관점 재해석 |
 | 함정 학습 | `tasks/expire.rs`가 replica마다 돎 → **CronJob 분리** | 실전 "싱글턴 작업" 문제 |
 | 이미지 공급 | 로컬 이미지(OrbStack 공유) → Phase 8 로컬 레지스트리 | Phase 1에서 공유 여부 **검증 필요** |
-| 노출 | port-forward → Service(LB) → **Ingress** 순 | impl2의 nginx `/api` 프록시가 Ingress 규칙으로 |
+| 노출 | port-forward → Service(LB) → **Gateway API** 순 | frontend Pod nginx의 `/api` 프록시를 HTTPRoute로. ingress-nginx 은퇴(2026-03)로 Ingress 대신 Gateway API(SIG Network 권고) |
 | 데이터 | MySQL **StatefulSet+PVC**, k8s에 **새 DB** (자동 마이그레이션), seed는 **Job** | 기존 `.data/mysql` 안 가져옴 |
 | 설정/시크릿 | ConfigMap(비밀 아닌 것) / **Secret**(JWT_SECRET, DB pw) | impl2 평문 실수 재발 금지 |
 | 매니페스트 | 순수 YAML → **Kustomize** (Helm 안 함) | 원시 개념 먼저 |
@@ -42,8 +42,8 @@
    →k8s/ 태그 갱신 commit
                                      │
    ┌──── OrbStack Kubernetes · namespace linenb ────┐
-   │  Ingress ──/────▶ frontend (Deployment ×2)      │
-   │          ──/api─▶ backend  (Deployment ×3) ◀── Service 로드밸런싱
+   │  Gateway ──/────▶ frontend (Deployment ×2)      │
+   │ (HTTPRoute)─/api─▶ backend  (Deployment ×3) ◀── Service 로드밸런싱
    │                      │                          │
    │                      ├─▶ mysql (StatefulSet+PVC) │
    │                      └─▶ redis (Deployment)      │
@@ -59,7 +59,7 @@
 - [x] **Phase 4** — Backend: Deployment + ConfigMap + **Secret** + readiness/liveness probe + seed **Job**(이미지 `7213ff1`, git SHA 태그) → [`phase-04-backend.md`](phase-04-backend.md)
 - [x] **Phase 5** — 스케일링: `replicas: 3` + Service LB 확인 → expire 중복 발견 → **CronJob 분리** ★ (이미지 `b4336e3`) → [`phase-05-scaling.md`](phase-05-scaling.md)
 - [x] **Phase 6** — Frontend: Deployment ×2 + **LoadBalancer** Service (이미지 `48d2e25`, nginx 업스트림 `backend`) → [`phase-06-frontend.md`](phase-06-frontend.md)
-- [ ] **Phase 7** — Ingress: nginx-ingress, `/api` 라우팅, 롤링 업데이트 관찰
+- [x] **Phase 7** — **Gateway API**(Envoy Gateway v1.9.1): `Gateway` + `HTTPRoute`(`/api`→backend, `/`→frontend), 요청 단위 LB 69:66:65, 롤링 재시작 341회 실패 0 → [`phase-07-gateway.md`](phase-07-gateway.md)
 - [ ] **Phase 8** — 레지스트리: 로컬 `registry:2`, 불변 태그 습관
 - [ ] **Phase 9** — CI/CD: Jenkins(CI) + **Argo CD**(CD)
 - [ ] **Phase 10** — Kustomize: dev/prod 오버레이 (선택)
@@ -85,7 +85,9 @@ k8s/
 | 발견 Phase | 결정할 Phase | 내용 |
 |---|---|---|
 | ~~1~~ | ~~6~~ | ~~frontend nginx `linenb-backend`~~ → 해결: nginx.conf를 `backend:8080`으로 수정(B), 이미지 `48d2e25` |
-| 6 | 7 | frontend Service를 LoadBalancer → Ingress 컨트롤러가 입구를 맡으면 ClusterIP로 되돌림. SNAT(`externalTrafficPolicy`)·`X-Forwarded-For` |
+| ~~6~~ | ~~7~~ | ~~frontend LoadBalancer~~ → ClusterIP로 복귀, Gateway가 입구. `X-Forwarded-For`는 SNAT된 노드 IP(실제 클라이언트 IP는 필요 시) |
+| ~~4~~ | ~~7~~ | ~~graceful shutdown~~ → 롤링 재시작 341회 실패 0. 수백 ms 요청·장기 연결이 생기면 `preStop.sleep` + axum graceful 재검토 |
+| 7 | 11 | frontend nginx `/api` 프록시가 안 타는 경로가 됨 — 제거 여부 회고에서 |
 | 6 | 10.5 | OrbStack k8s는 단일 노드 전용 → 멀티 노드는 kind/k3d로 선택 Phase |
 | ~~1~~ | ~~3~~ | ~~PVC StorageClass~~ → 확인: `local-path (default)`, Reclaim Delete, WaitForFirstConsumer |
 | ~~3~~ | ~~4~~ | ~~seed Job~~ → 완료: `k8s/jobs/seed-job.yaml`, 이미지 `linenb-backend:7213ff1` |
@@ -104,3 +106,8 @@ k8s/
 | 2026-09-08 | 4 | backend Deployment+Service `backend`, ConfigMap+Secret(`$(MYSQL_PASSWORD)` 조립로 중복 제거). **probe 유무 대비 실험**(MySQL 다운: Endpoint 유지 vs `ready=false`), 롤아웃 정지 안전장치 관찰. Dockerfile에 seed 추가 → **impl3 첫 이미지 `7213ff1`** → seed Job → 로그인 200. 실수: `BATABASE_URL`, `sqlx=wran` |
 | 2026-09-08 | 5 | backend replicas 3. ConfigMap env 미반영 체험→`rollout restart`. 클러스터 내 curl로 LB 4:3:2·전부 200(Redis 세션). `sqlx::query=debug`로 **UPDATE 분당 3회** 확인(`logs -l`은 `--tail=10` 함정). 앱에 `run_once`+`EXPIRE_TASK`+`--bin expire`(TDD, 70 tests) → CronJob `expire` 매분 1회, backend UPDATE 0. 이미지 `b4336e3` |
 | 2026-09-09 | 6 | nginx 업스트림 `linenb-backend`→`backend`(B) → frontend 이미지 `48d2e25`. Deployment ×2 + **LoadBalancer** Service(EXTERNAL-IP = 노드 IP `192.168.139.2`, NodePort 30245). 맥 브라우저로 로그인·목록·상세 전 경로 200. 분배 단위 = 연결(keep-alive), SNAT 관찰. 멀티 노드 질문 → 선택 Phase 10.5 |
+| 2026-09-09 | 7 | ingress-nginx 은퇴 확인 → **Gateway API + Envoy Gateway**로 결정 변경. frontend → ClusterIP. CRD+컨트롤러 `--server-side` 설치. GatewayClass(오타→침묵→immutable→재생성)·Gateway → Envoy Pod+LB 자동 생성. HTTPRoute ×2. Envoy가 backend Pod IP로 **요청 단위** 균등 분배, nginx `/api` 0. 롤링 재시작 341회 실패 0 |
+
+
+# 모니터링 ====
+watch -d 'kubectl get pods,deploy,svc; echo; echo "── envoy-gateway-system ──"; kubectl get pods,svc -n envoy-gateway-system; echo; echo "── Gateway API ──"; kubectl get gatewayclass,gateway,httproute'

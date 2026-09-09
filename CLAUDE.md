@@ -65,6 +65,9 @@ cargo clippy --all-targets -- -D warnings                         # 커밋 게�
 # OrbStack 설정 → Kubernetes 토글 ON 후:
 kubectl config current-context            # → orbstack
 kubectl get nodes ; kubectl get pods -A
+# 이미지: git SHA 태그 → localhost:5050 push (Phase 8)
+SHA=$(git rev-parse --short HEAD) && docker build -t localhost:5050/linenb-backend:$SHA backend/ && docker push localhost:5050/linenb-backend:$SHA
+curl -s localhost:5050/v2/_catalog
 # (매니페스트 적용 명령은 k8s/README.md 및 Phase 노트에 누적)
 ```
 
@@ -91,13 +94,13 @@ kubectl get nodes ; kubectl get pods -A
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) — 다음은 Phase 8 레지스트리. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) · **로컬 레지스트리 `localhost:5050`** (매니페스트 `image:` 전부 레지스트리 경로) — 다음은 Phase 9 CI/CD(Jenkins + Argo CD). 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인
   - **expire 태스크 중복(replica 수만큼) → CronJob 분리** ★ 실전 함정 학습
   - **CI/CD = Jenkins(CI: 빌드·push·태그 갱신) + Argo CD(CD: GitOps)** — 현재 업계 표준
-  - 이미지: 로컬 이미지로 시작 → Phase 8에서 로컬 레지스트리, 불변 태그(SHA/빌드번호)
+  - 이미지: 로컬 이미지로 시작 → Phase 8 로컬 레지스트리 `registry:2`(`localhost:5050`, 맥 5000은 AirPlay 점유), 불변 태그 = git SHA
   - 매니페스트: 순수 YAML → Kustomize (Helm은 안 함)
 
 ### impl2 → impl3 개념 매핑

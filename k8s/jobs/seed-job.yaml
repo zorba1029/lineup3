@@ -11,7 +11,8 @@ spec:
       restartPolicy: Never
       containers:
         - name: seed
-          image: linenb-backend:7213ff1
+          #image: linenb-backend:7213ff1
+          image: localhost:5050/linenb-backend:b4336e3
           command: ["seed"]
           env:
             - name: MYSQL_PASSWORD

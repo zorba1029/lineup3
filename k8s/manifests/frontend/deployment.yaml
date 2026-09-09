@@ -15,7 +15,8 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: linenb-frontend:48d2e25
+          #image: linenb-frontend:48d2e25
+          image: localhost:5050/linenb-frontend:48d2e25
           ports:
             - name: http
               containerPort: 80

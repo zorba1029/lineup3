@@ -16,7 +16,8 @@ spec:
           restartPolicy: Never
           containers:
             - name: expire
-              image: linenb-backend:b4336e3
+              # image: linenb-backend:b4336e3
+              image: localhost:5050/linenb-backend:b4336e3
               command: ["expire"]
               env:
                 - name: MYSQL_PASSWORD

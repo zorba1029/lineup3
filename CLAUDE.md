@@ -91,7 +91,7 @@ kubectl get nodes ; kubectl get pods -A
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~5 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · **expire CronJob 분리**) — 다음은 Phase 6 frontend. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~6 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 + LoadBalancer — **브라우저 `http://192.168.139.2`로 전 경로 동작**) — 다음은 Phase 7 Ingress. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인
@@ -121,7 +121,7 @@ kubectl get nodes ; kubectl get pods -A
 - 세션은 Redis: `sess:{sid}` / `user_sess:{uid}` / `deny:jti:{jti}` / `deny:user:{uid}` — TTL 자멸.
 - backend는 시작 시 `sqlx::migrate!`로 자동 마이그레이션 → k8s에서 새 DB여도 됨. seed는 `--bin seed`.
 - `tasks/expire.rs` = `run_once`(1회 UPDATE) + 60초 루프 `spawn`. 루프는 `EXPIRE_TASK`(기본 true)로 끔. k8s에서는 `EXPIRE_TASK=false` + CronJob `expire`(`--bin expire`, 매분)가 담당 — Phase 5에서 replica 중복 해결.
-- frontend는 `VITE_API_BASE=/api/v1` 상대경로 빌드 → nginx `/api` 프록시. Ingress 도입 시 재검토.
+- frontend는 `VITE_API_BASE=/api/v1` 상대경로 빌드 → nginx `/api` 프록시(업스트림 `backend:8080` = k8s Service 이름, Phase 6). Ingress 도입 시 재검토.
 
 ---
 

@@ -27,6 +27,8 @@
 | 설정/시크릿 | ConfigMap(비밀 아닌 것) / **Secret**(JWT_SECRET, DB pw) | impl2 평문 실수 재발 금지 |
 | 매니페스트 | 순수 YAML → **Kustomize** (Helm 안 함) | 원시 개념 먼저 |
 | CI/CD | **Jenkins = CI**(테스트·빌드·push·태그 갱신) / **Argo CD = CD**(GitOps 동기화) | 현재 업계 표준 분업 |
+| CI 세부 (Phase 9) | 기존 `jenkins` 컨테이너 재사용, lineup3용 잡 신규. `ci/Jenkinsfile.*`. Test는 빌드마다 임시 mysql·redis 컨테이너. 태그 = git SHA. `sed`로 매니페스트 태그 갱신 → commit·push(토큰은 Jenkins credentials). `changeset`으로 루프 방지. Deploy/Smoke 스테이지 없음 | CI/CD 분업, 자기완결 테스트 |
+| CD 세부 (Phase 9) | Argo CD `argocd` ns, UI port-forward. Application: `k8s/manifests`(recurse) → `linenb`, automated+selfHeal+prune. Secret 선주입 유지, seed Job은 Argo 밖 | GitOps 본연 |
 | 태그 | 불변 태그(git SHA 또는 빌드번호). `latest` 안 씀 | k8s 안티패턴 회피 |
 | 네임스페이스 | `linenb` 전용 | 격리·정리 |
 

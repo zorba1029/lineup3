@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: linenb
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/zorba1029/lineup3.git
+    targetRevision: main
+    path: k8s/manifests
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: linenb
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

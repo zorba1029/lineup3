@@ -1,0 +1,102 @@
+dpipeline {
+	agent any
+
+	options {
+		timestamps()
+		disableConcurrentBuilds()
+	}
+
+	triggers {
+		pollSCM('H/2 * * * *')
+	}
+
+	parameters {
+		booleanParam(name: 'FORCE', defaultValue: false, description: 'changeset 무시하고 전체 실행 (첫 빌드용)')
+	}
+
+	environment {
+		REGISTRY = 'localhost:5050'
+		IMAGE 	= 'linenb-backend'
+		MANIFESTS = 'k8s/manifests/backend/deployment.yaml k8s/manifests/backend/expire-cronjob.yaml k8s/jobs/seed-job.yaml'
+	}
+
+	stages {
+		stage('Info') {
+			steps {
+				script { env.SHA = sh(script: 'git rev-parse --short HEAD', returnStdout: true).trim() }
+				sh 'docker version --format "server {{.Server.Version}}"'
+				echo "build #${env.BUILD_NUMBER} - ${env.SHA}"
+			}
+		}
+
+		stage('Test') {
+			when { anyOf { changeset "backend/**"; changeset 'ci/Jenkinsfile.backend'; expression { return params.FORCE } } }
+			steps {
+				sh '''
+					NET=ci-${BUILD_NUMBER}
+					docker network create $NET
+					docker run -d --name mysql-${BUILD_NUMBER} --network $NET \
+						-e MYSQL_ROOT_PASSWORD=dev -e MYSQL_DATABASE=linenb \
+						mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+					docker run -d --name redis-${BUILD_NUMBER} --network $NET redis:7-alpine 
+					for i in ${seq 1 30); do
+						docker exec mysql-${BUILD_NUMBER} mysqladmin ping -uroot -pdev --slient 2>/dev/null && break || sleep 1
+						sleep 2
+					done
+					docker run --rm --network $NET \
+						-v jenkins_home:/var/jenkins_hone \
+						-v cargo_registry:/usr/local/cargo/registry \
+						-w "${WORKSPACE}/backend" \
+						-e DATABASE_URL=mysql://root:dev@mysql-${BUILD_NUMBER}:3306/linenb \
+						-e REDIS_URL=redis://redis-${BUILD_NUMBER}:6379/linenb \
+						rust:1-bookword \
+						sh -c "rustup component add clippy && cargo clippy --all-targets -- -D warnings && cargo test"
+				'''
+			}
+			post {
+				always {
+					sh '''
+						docker rm -f mysql-${BUILD_NUMBER} redis-${BUILD_NUMBER} || true
+						docker network rm ci-${BUILD_NUMBER} || true
+					'''
+				}
+			}
+		}
+
+		stage('Bu8ild & Push') {
+			when { anyOf { changeset "backend/**"; changeset 'ci/Jenkinsfile.backend'; expression { return params.FORCE } } }
+			steps {
+				sh '''
+					docker build -t ${REGISTRY}/${IMAGE}:${SHA} backend
+					docker push ${REGISTRY}/${IMAGE}:${SHA}
+				'''
+			}
+		}
+
+		stage('Update manifests') {
+			when { anyOf { changeset "backend/**"; changeset 'ci/Jenkinsfile.backend'; expression { return params.FORCE } } }
+			steps {
+				withCredentials([
+					usernamePassword(
+						credentialsId: 'github-pat', 
+						usernameVariable: 'GITHUB_USER', 
+						passwordVariable: 'GITHUB_PAT')]) {
+					sh '''
+						sed -i -E "s#(image: ${REGISTRY}/${IMAGE}:)[0-9a-f]+#\\1${SHA}#" ${MANIFESTS}
+						git config user.name "jenkins"
+						git config user.email "jenkins@local"
+						git add ${MANIFESTS}
+						if git diff --cached --quiet; then echo "manifests unchanged"; exit 0; fi
+						git commit -m "ci: backend image ${SHA} (build #${BUILD_NUMBER})"
+						git push https://${GH_USER}:${GH_TOKEN}@github.com/zorba1029/lineup3.git HEAD:lineup3-argocd
+					'''
+				}
+			}
+		}
+	}
+
+	post {
+		success { echo "✅ ${REGISTRY}/${IMAGE}:${env.SHA}" }
+		failure { echo "❌ build #${env.BUILD_NUMBER} failed"}
+	}
+}

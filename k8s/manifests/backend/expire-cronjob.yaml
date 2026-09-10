@@ -17,7 +17,7 @@ spec:
           containers:
             - name: expire
               # image: linenb-backend:b4336e3
-              image: localhost:5050/linenb-backend:b4336e3
+              image: localhost:5050/linenb-backend:1aa25eb
               command: ["expire"]
               env:
                 - name: MYSQL_PASSWORD

@@ -16,7 +16,7 @@ spec:
       containers:
         - name: backend
           # image: linenb-backend:b4336e3
-          image: localhost:5050/linenb-backend:b4336e3
+          image: localhost:5050/linenb-backend:1aa25eb
           ports:
             - name: http
               containerPort: 8080

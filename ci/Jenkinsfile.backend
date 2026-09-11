@@ -77,7 +77,7 @@ pipeline {
                         docker run --rm \
                             -v jenkins_home:/var/jenkins_home \
                             -w "${WORKSPACE}/${MANIFESTS}" \
-                            registry.k8s.io/kustomize:v5.7.1 \
+                            registry.k8s.io/kustomize/kustomize:v5.7.1 \
                             edit set image ${REGISTRY}/${IMAGE}=${REGISTRY}/${IMAGE}:${SHA}
                         git config user.name  "jenkins"
                         git config user.email "jenkins@local"

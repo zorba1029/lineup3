@@ -12,7 +12,7 @@ spec:
       containers:
         - name: seed
           #image: linenb-backend:7213ff1
-          image: localhost:5050/linenb-backend:1aa25eb
+          image: localhost:5050/linenb-backend:3b448d4
           command: ["seed"]
           env:
             - name: MYSQL_PASSWORD

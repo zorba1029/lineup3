@@ -66,7 +66,7 @@
 - [x] **Phase 9** — CI/CD: Jenkins(CI, `ci/Jenkinsfile.*`) + **Argo CD** v3.5.2(CD, `k8s/argocd/application.yaml`). push→새 Pod 7분, 수동 개입 0 → [`phase-09-cicd.md`](phase-09-cicd.md)
 - [x] **Phase 10 (소형)** — Kustomize: `kustomization.yaml`(`images:`), Argo Kustomize 소스, Jenkins `sed`→`kustomize edit set image`. 오버레이는 안 함 → [`phase-10-kustomize.md`](phase-10-kustomize.md)
 - [ ] **Phase 10.5 (선택)** — kind 멀티 노드: 같은 매니페스트 이식, Pod 분산(`podAntiAffinity`), `drain` 관찰
-- [ ] **Phase 11** — 회고
+- [x] **Phase 11** — 회고 → [`phase-11-retro.md`](phase-11-retro.md) (목표 대비, 최종 아키텍처, Phase별 한 줄, 실수 통계, lineup2 대비, 열린 과제)
 
 각 Phase는 `k8s/phase-NN-*.md` 노트 + 매니페스트로 남긴다. 디렉토리 규칙(Phase 1에서 확정):
 
@@ -114,6 +114,7 @@ k8s/
 | 2026-09-09 | 8 | `registry:2` 컨테이너(`localhost:5050`, 볼륨). backend `b4336e3`·frontend `48d2e25` tag+push. 매니페스트 4곳 → `localhost:5050/…`. **로컬 이름표 제거 후 apply → `Successfully pulled`** (81ms/68ms). 태그 가변·digest 불변 |
 | 2026-09-10~11 | 9 | Argo CD v3.5.2 설치, Application(automated+selfHeal+prune) → 15리소스 인수. private repo → PAT read-only Secret. selfHeal 즉시 복구. Jenkins 잡 2개 + `ci/Jenkinsfile.*`(임시 컨테이너 테스트, SHA push, sed commit). **push→새 Pod 7분 무개입.** frontend 동일. 실수 다수(오타·`&`·read-only 토큰) |
 | 2026-09-11 | 10 | `kustomization.yaml`(15 resources + images newTag) → `kubectl diff -k` spec 동일. Argo `directory` 제거→Kustomize 자동 감지. Jenkins `sed`→`kustomize edit set image`(컨테이너). 두 잡 순차 commit → Pod `c06a1f6`/`df89819`. 실수: `//` in sh, 이미지 경로 |
+| 2026-09-11 | 11 | 회고. **실습 완료** — 남은 선택: 10.5 멀티 노드 |
 
 
 # 모니터링 ====

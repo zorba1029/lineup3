@@ -100,7 +100,7 @@ kubectl port-forward svc/argocd-server -n argocd 8443:443   # UI https://localho
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) · **로컬 레지스트리 `localhost:5050`** (매니페스트 `image:` 전부 레지스트리 경로) · **CI/CD 완성: Jenkins(`ci/Jenkinsfile.*`) → `localhost:5050` push → 매니페스트 태그 commit → Argo CD(`k8s/argocd/`) 자동 sync** · **Kustomize**(`k8s/manifests/kustomization.yaml`의 `images.newTag`가 태그의 진실, Jenkins가 `kustomize edit set image`로 갱신) — 남은 것: Phase 11 회고, 선택 10.5 멀티 노드. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) · **로컬 레지스트리 `localhost:5050`** (매니페스트 `image:` 전부 레지스트리 경로) · **CI/CD 완성: Jenkins(`ci/Jenkinsfile.*`) → `localhost:5050` push → 매니페스트 태그 commit → Argo CD(`k8s/argocd/`) 자동 sync** · **Kustomize**(`k8s/manifests/kustomization.yaml`의 `images.newTag`가 태그의 진실, Jenkins가 `kustomize edit set image`로 갱신) · **Phase 11 회고 완료 — 실습 종료.** 남은 선택 과제(멀티 노드, Secret 대안, sync hook 등)는 `k8s/phase-11-retro.md` §6. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인

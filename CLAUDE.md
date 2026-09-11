@@ -69,7 +69,8 @@ kubectl get nodes ; kubectl get pods -A
 SHA=$(git rev-parse --short HEAD) && docker build -t localhost:5050/linenb-backend:$SHA backend/ && docker push localhost:5050/linenb-backend:$SHA
 curl -s localhost:5050/v2/_catalog
 # ── CI/CD (Phase 9 이후) ────────────────────────────────
-# 매니페스트 image: 태그는 Jenkins가 commit → 작업 전 git pull --ff-only. kubectl apply는 실험용, 영구 변경은 git → Argo CD
+# 이미지 태그의 진실 = k8s/manifests/kustomization.yaml images.newTag (Jenkins가 commit) → 작업 전 git pull --ff-only
+# kubectl kustomize k8s/manifests | grep image:   # 렌더링 확인.  kubectl apply/-k는 하지 않음(Argo tracking 훼손), 영구 변경은 git → Argo CD
 kubectl get application -n argocd                     # Synced/Healthy
 kubectl port-forward svc/argocd-server -n argocd 8443:443   # UI https://localhost:8443 (admin)
 # Jenkins http://localhost:8090  잡 lineup3-backend / lineup3-frontend (pollSCM 2분)
@@ -99,14 +100,14 @@ kubectl port-forward svc/argocd-server -n argocd 8443:443   # UI https://localho
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) · **로컬 레지스트리 `localhost:5050`** (매니페스트 `image:` 전부 레지스트리 경로) · **CI/CD 완성: Jenkins(`ci/Jenkinsfile.*`) → `localhost:5050` push → 매니페스트 태그 commit → Argo CD(`k8s/argocd/`) 자동 sync** — 다음은 Phase 10 Kustomize. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) · **로컬 레지스트리 `localhost:5050`** (매니페스트 `image:` 전부 레지스트리 경로) · **CI/CD 완성: Jenkins(`ci/Jenkinsfile.*`) → `localhost:5050` push → 매니페스트 태그 commit → Argo CD(`k8s/argocd/`) 자동 sync** · **Kustomize**(`k8s/manifests/kustomization.yaml`의 `images.newTag`가 태그의 진실, Jenkins가 `kustomize edit set image`로 갱신) — 남은 것: Phase 11 회고, 선택 10.5 멀티 노드. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인
   - **expire 태스크 중복(replica 수만큼) → CronJob 분리** ★ 실전 함정 학습
   - **CI/CD = Jenkins(CI: 빌드·push·태그 갱신) + Argo CD(CD: GitOps)** — 현재 업계 표준
   - 이미지: 로컬 이미지로 시작 → Phase 8 로컬 레지스트리 `registry:2`(`localhost:5050`, 맥 5000은 AirPlay 점유), 불변 태그 = git SHA
-  - 매니페스트: 순수 YAML → Kustomize (Helm은 안 함)
+  - 매니페스트: 순수 YAML + Kustomize `images:`(Phase 10). 오버레이는 미도입. Helm은 안 함
 
 ### impl2 → impl3 개념 매핑
 

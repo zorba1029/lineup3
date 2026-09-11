@@ -64,7 +64,7 @@
 - [x] **Phase 7** — **Gateway API**(Envoy Gateway v1.9.1): `Gateway` + `HTTPRoute`(`/api`→backend, `/`→frontend), 요청 단위 LB 69:66:65, 롤링 재시작 341회 실패 0 → [`phase-07-gateway.md`](phase-07-gateway.md)
 - [x] **Phase 8** — 레지스트리: 로컬 `registry:2`(`localhost:5050`), 매니페스트 4곳 `localhost:5050/…`, `Successfully pulled` 증명 → [`phase-08-registry.md`](phase-08-registry.md)
 - [x] **Phase 9** — CI/CD: Jenkins(CI, `ci/Jenkinsfile.*`) + **Argo CD** v3.5.2(CD, `k8s/argocd/application.yaml`). push→새 Pod 7분, 수동 개입 0 → [`phase-09-cicd.md`](phase-09-cicd.md)
-- [ ] **Phase 10** — Kustomize: dev/prod 오버레이 (선택)
+- [x] **Phase 10 (소형)** — Kustomize: `kustomization.yaml`(`images:`), Argo Kustomize 소스, Jenkins `sed`→`kustomize edit set image`. 오버레이는 안 함 → [`phase-10-kustomize.md`](phase-10-kustomize.md)
 - [ ] **Phase 10.5 (선택)** — kind 멀티 노드: 같은 매니페스트 이식, Pod 분산(`podAntiAffinity`), `drain` 관찰
 - [ ] **Phase 11** — 회고
 
@@ -96,7 +96,7 @@ k8s/
 | 4 | 7 | backend에 graceful shutdown 없음 — 롤링 업데이트 시 옛 Pod가 `Error`로 종료, 진행 중 요청 끊김 가능 |
 | ~~4~~ | ~~9~~ | ~~seed Job~~ → `k8s/jobs/` 유지(Argo 밖). sync hook 전환은 Phase 11 후보 |
 | ~~3~~ | ~~9~~ | ~~Secret 선주입~~ → 확인: Argo는 git에 없는 Secret을 모름, `prune`에도 안전. 대안(Sealed/External Secrets)은 회고 |
-| 9 | 10 | 매니페스트 태그 갱신을 `sed` → Kustomize `images:`로 |
+| ~~9~~ | ~~10~~ | ~~sed → Kustomize~~ → 완료. dev/prod 오버레이·CI push 경쟁 시 rebase는 필요해지면 |
 | 9 | 11 | seed Job → Argo sync hook · Argo UI를 Gateway로 · webhook |
 
 ## 진행 로그
@@ -113,6 +113,7 @@ k8s/
 | 2026-09-09 | 7 | ingress-nginx 은퇴 확인 → **Gateway API + Envoy Gateway**로 결정 변경. frontend → ClusterIP. CRD+컨트롤러 `--server-side` 설치. GatewayClass(오타→침묵→immutable→재생성)·Gateway → Envoy Pod+LB 자동 생성. HTTPRoute ×2. Envoy가 backend Pod IP로 **요청 단위** 균등 분배, nginx `/api` 0. 롤링 재시작 341회 실패 0 |
 | 2026-09-09 | 8 | `registry:2` 컨테이너(`localhost:5050`, 볼륨). backend `b4336e3`·frontend `48d2e25` tag+push. 매니페스트 4곳 → `localhost:5050/…`. **로컬 이름표 제거 후 apply → `Successfully pulled`** (81ms/68ms). 태그 가변·digest 불변 |
 | 2026-09-10~11 | 9 | Argo CD v3.5.2 설치, Application(automated+selfHeal+prune) → 15리소스 인수. private repo → PAT read-only Secret. selfHeal 즉시 복구. Jenkins 잡 2개 + `ci/Jenkinsfile.*`(임시 컨테이너 테스트, SHA push, sed commit). **push→새 Pod 7분 무개입.** frontend 동일. 실수 다수(오타·`&`·read-only 토큰) |
+| 2026-09-11 | 10 | `kustomization.yaml`(15 resources + images newTag) → `kubectl diff -k` spec 동일. Argo `directory` 제거→Kustomize 자동 감지. Jenkins `sed`→`kustomize edit set image`(컨테이너). 두 잡 순차 commit → Pod `c06a1f6`/`df89819`. 실수: `//` in sh, 이미지 경로 |
 
 
 # 모니터링 ====

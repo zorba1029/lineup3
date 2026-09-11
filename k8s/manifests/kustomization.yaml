@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - redis/deployment.yaml
+  - redis/service.yaml
+  - mysql/service.yaml
+  - mysql/statefulset.yaml
+  - backend/configmap.yaml
+  - backend/deployment.yaml
+  - backend/service.yaml
+  - backend/expire-cronjob.yaml
+  - frontend/deployment.yaml
+  - frontend/service.yaml
+  - gateway/gatewayclass.yaml
+  - gateway/gateway.yaml
+  - gateway/httproute-backend.yaml
+  - gateway/httproute-frontend.yaml
+
+images:
+  - name: localhost:5050/linenb-backend
+    newTag: 3b448d4
+  - name: localhost:5050/linenb-frontend
+    newTag: e6d7e96

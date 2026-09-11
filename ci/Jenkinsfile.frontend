@@ -2,7 +2,7 @@ pipeline {
     agent any
 
     options {
-        timestamp()
+        timestamps()
         disableConcurrentBuilds()
     }
 
@@ -41,7 +41,7 @@ pipeline {
         stage('Update manifests') {
             when { anyOf { changeset 'frontend/**'; changeset 'ci/Jenkinsfile.frontend'; expression { params.FORCE } } }
             steps {
-                withCrententials([suernamePassword(credentialsId: 'github-lineup3', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
+                withCredentials([usernamePassword(credentialsId: 'github-lineup3', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
 
                     sh '''
                         sed -i -E "s#(image: $(REGISTRY}/${IMAGE}:)[0-9a-f]+#\\1${SHA}#" ${MANIFESTS}

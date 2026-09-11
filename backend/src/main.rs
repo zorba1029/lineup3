@@ -19,7 +19,7 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     let cfg = config::load()?;
-    tracing::info!(addr = %cfg.bind_addr, "starting linenb-backend");
+    tracing::info!(addr = %cfg.bind_addr, version = env!("CARGO_PKG_VERSION"), "starting linenb-backend");
 
     let pool = db::connect(&cfg.database_url).await?;
     sqlx::migrate!("./migrations").run(&pool).await?;

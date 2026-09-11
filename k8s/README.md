@@ -63,7 +63,7 @@
 - [x] **Phase 6** — Frontend: Deployment ×2 + **LoadBalancer** Service (이미지 `48d2e25`, nginx 업스트림 `backend`) → [`phase-06-frontend.md`](phase-06-frontend.md)
 - [x] **Phase 7** — **Gateway API**(Envoy Gateway v1.9.1): `Gateway` + `HTTPRoute`(`/api`→backend, `/`→frontend), 요청 단위 LB 69:66:65, 롤링 재시작 341회 실패 0 → [`phase-07-gateway.md`](phase-07-gateway.md)
 - [x] **Phase 8** — 레지스트리: 로컬 `registry:2`(`localhost:5050`), 매니페스트 4곳 `localhost:5050/…`, `Successfully pulled` 증명 → [`phase-08-registry.md`](phase-08-registry.md)
-- [ ] **Phase 9** — CI/CD: Jenkins(CI) + **Argo CD**(CD)
+- [x] **Phase 9** — CI/CD: Jenkins(CI, `ci/Jenkinsfile.*`) + **Argo CD** v3.5.2(CD, `k8s/argocd/application.yaml`). push→새 Pod 7분, 수동 개입 0 → [`phase-09-cicd.md`](phase-09-cicd.md)
 - [ ] **Phase 10** — Kustomize: dev/prod 오버레이 (선택)
 - [ ] **Phase 10.5 (선택)** — kind 멀티 노드: 같은 매니페스트 이식, Pod 분산(`podAntiAffinity`), `drain` 관찰
 - [ ] **Phase 11** — 회고
@@ -94,8 +94,10 @@ k8s/
 | ~~1~~ | ~~3~~ | ~~PVC StorageClass~~ → 확인: `local-path (default)`, Reclaim Delete, WaitForFirstConsumer |
 | ~~3~~ | ~~4~~ | ~~seed Job~~ → 완료: `k8s/jobs/seed-job.yaml`, 이미지 `linenb-backend:7213ff1` |
 | 4 | 7 | backend에 graceful shutdown 없음 — 롤링 업데이트 시 옛 Pod가 `Error`로 종료, 진행 중 요청 끊김 가능 |
-| 4 | 9 | seed Job은 `manifests/` 밖(`k8s/jobs/`). Argo CD 도입 시 sync hook으로 전환 |
-| 3 | 9 | Secret은 git 미커밋(`**/secret.yaml` ignore, `.yaml.example`만) → Argo CD 동기화 대상 아님. 선주입 방식의 한계·대안(Sealed Secrets 등) |
+| ~~4~~ | ~~9~~ | ~~seed Job~~ → `k8s/jobs/` 유지(Argo 밖). sync hook 전환은 Phase 11 후보 |
+| ~~3~~ | ~~9~~ | ~~Secret 선주입~~ → 확인: Argo는 git에 없는 Secret을 모름, `prune`에도 안전. 대안(Sealed/External Secrets)은 회고 |
+| 9 | 10 | 매니페스트 태그 갱신을 `sed` → Kustomize `images:`로 |
+| 9 | 11 | seed Job → Argo sync hook · Argo UI를 Gateway로 · webhook |
 
 ## 진행 로그
 
@@ -110,6 +112,7 @@ k8s/
 | 2026-09-09 | 6 | nginx 업스트림 `linenb-backend`→`backend`(B) → frontend 이미지 `48d2e25`. Deployment ×2 + **LoadBalancer** Service(EXTERNAL-IP = 노드 IP `192.168.139.2`, NodePort 30245). 맥 브라우저로 로그인·목록·상세 전 경로 200. 분배 단위 = 연결(keep-alive), SNAT 관찰. 멀티 노드 질문 → 선택 Phase 10.5 |
 | 2026-09-09 | 7 | ingress-nginx 은퇴 확인 → **Gateway API + Envoy Gateway**로 결정 변경. frontend → ClusterIP. CRD+컨트롤러 `--server-side` 설치. GatewayClass(오타→침묵→immutable→재생성)·Gateway → Envoy Pod+LB 자동 생성. HTTPRoute ×2. Envoy가 backend Pod IP로 **요청 단위** 균등 분배, nginx `/api` 0. 롤링 재시작 341회 실패 0 |
 | 2026-09-09 | 8 | `registry:2` 컨테이너(`localhost:5050`, 볼륨). backend `b4336e3`·frontend `48d2e25` tag+push. 매니페스트 4곳 → `localhost:5050/…`. **로컬 이름표 제거 후 apply → `Successfully pulled`** (81ms/68ms). 태그 가변·digest 불변 |
+| 2026-09-10~11 | 9 | Argo CD v3.5.2 설치, Application(automated+selfHeal+prune) → 15리소스 인수. private repo → PAT read-only Secret. selfHeal 즉시 복구. Jenkins 잡 2개 + `ci/Jenkinsfile.*`(임시 컨테이너 테스트, SHA push, sed commit). **push→새 Pod 7분 무개입.** frontend 동일. 실수 다수(오타·`&`·read-only 토큰) |
 
 
 # 모니터링 ====

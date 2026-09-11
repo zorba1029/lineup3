@@ -68,6 +68,11 @@ kubectl get nodes ; kubectl get pods -A
 # 이미지: git SHA 태그 → localhost:5050 push (Phase 8)
 SHA=$(git rev-parse --short HEAD) && docker build -t localhost:5050/linenb-backend:$SHA backend/ && docker push localhost:5050/linenb-backend:$SHA
 curl -s localhost:5050/v2/_catalog
+# ── CI/CD (Phase 9 이후) ────────────────────────────────
+# 매니페스트 image: 태그는 Jenkins가 commit → 작업 전 git pull --ff-only. kubectl apply는 실험용, 영구 변경은 git → Argo CD
+kubectl get application -n argocd                     # Synced/Healthy
+kubectl port-forward svc/argocd-server -n argocd 8443:443   # UI https://localhost:8443 (admin)
+# Jenkins http://localhost:8090  잡 lineup3-backend / lineup3-frontend (pollSCM 2분)
 # (매니페스트 적용 명령은 k8s/README.md 및 Phase 노트에 누적)
 ```
 
@@ -94,7 +99,7 @@ curl -s localhost:5050/v2/_catalog
 
 ## 8. 현재 상태와 다음 단계
 
-- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) · **로컬 레지스트리 `localhost:5050`** (매니페스트 `image:` 전부 레지스트리 경로) — 다음은 Phase 9 CI/CD(Jenkins + Argo CD). 진행 상황은 `k8s/README.md` 체크리스트가 진실.
+- **앱**: M1~M7 완료 (70/70 tests — Phase 5에서 expire 분리 테스트 6개 추가). **k8s: Phase 1~7 완료**(클러스터 · Redis · MySQL StatefulSet · backend ×3 + probe + seed · expire CronJob · frontend ×2 · **Gateway API(Envoy Gateway)** 입구 `http://192.168.139.2` — `/api`→backend 요청 단위 LB, `/`→frontend) · **로컬 레지스트리 `localhost:5050`** (매니페스트 `image:` 전부 레지스트리 경로) · **CI/CD 완성: Jenkins(`ci/Jenkinsfile.*`) → `localhost:5050` push → 매니페스트 태그 commit → Argo CD(`k8s/argocd/`) 자동 sync** — 다음은 Phase 10 Kustomize. 진행 상황은 `k8s/README.md` 체크리스트가 진실.
 - **확정된 설계 결정**(논의 완료, `k8s/README.md`에 상세):
   - 모놀리스 유지 — MSA 분할 안 함 ("modular monolith first, split when there's a real reason")
   - **backend `replicas: 3` + Service 로드밸런싱** → Redis 세션 덕에 stateless라 그냥 됨을 확인
@@ -116,7 +121,8 @@ curl -s localhost:5050/v2/_catalog
 | Jenkins가 `docker run` 배포 | Argo CD GitOps 동기화 |
 
 ### 워크플로
-`k8s/README.md` 로드맵 → Phase별 실습(사용자 직접) → 노트 기록 → 커밋·push (`zorba1029/lineup3`).
+`k8s/README.md` 로드맵 → Phase별 실습(사용자 직접) → 노트 기록 → 커밋·push (`zorba1029/lineup3`, **private**).
+앱 코드 push → Jenkins가 빌드·push·매니페스트 commit → Argo CD가 배포. `ci/`는 Jenkins, `k8s/manifests/`는 Argo가 읽는다 — 둘 다 GitHub만 본다.
 
 ## 9. 메모
 

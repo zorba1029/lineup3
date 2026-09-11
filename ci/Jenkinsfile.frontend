@@ -44,7 +44,7 @@ pipeline {
                 withCredentials([usernamePassword(credentialsId: 'github-lineup3', usernameVariable: 'GH_USER', passwordVariable: 'GH_TOKEN')]) {
 
                     sh '''
-                        sed -i -E "s#(image: $(REGISTRY}/${IMAGE}:)[0-9a-f]+#\\1${SHA}#" ${MANIFESTS}
+                        sed -i -E "s#(image: ${REGISTRY}/${IMAGE}:)[0-9a-f]+#\\1${SHA}#" ${MANIFESTS}
                         git config user.name "jenkins"
                         git config user.email "jenkins@local"
                         git add ${MANIFESTS}

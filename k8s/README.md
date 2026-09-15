@@ -115,7 +115,35 @@ k8s/
 | 2026-09-10~11 | 9 | Argo CD v3.5.2 설치, Application(automated+selfHeal+prune) → 15리소스 인수. private repo → PAT read-only Secret. selfHeal 즉시 복구. Jenkins 잡 2개 + `ci/Jenkinsfile.*`(임시 컨테이너 테스트, SHA push, sed commit). **push→새 Pod 7분 무개입.** frontend 동일. 실수 다수(오타·`&`·read-only 토큰) |
 | 2026-09-11 | 10 | `kustomization.yaml`(15 resources + images newTag) → `kubectl diff -k` spec 동일. Argo `directory` 제거→Kustomize 자동 감지. Jenkins `sed`→`kustomize edit set image`(컨테이너). 두 잡 순차 commit → Pod `c06a1f6`/`df89819`. 실수: `//` in sh, 이미지 경로 |
 | 2026-09-11 | 11 | 회고. **실습 완료** — 남은 선택: 10.5 멀티 노드 |
+| 2026-09-15 | 휴면 | kind 실습(별도 샘플 repo)을 위해 **OrbStack k8s OFF**. `orb config set k8s.enable false` → `orb stop && orb start` 필요(CLI는 재시작 시 반영). `jenkins`·`registry` `docker stop`, registry restart 정책 `always`→`unless-stopped`. 볼륨·PVC·k3s 상태 보존. 복구는 아래 §휴면·복구 |
 
+
+## 휴면·복구 (2026-09-15 ~)
+
+kind 실습 동안 lineup3 클러스터는 **꺼 둔 상태**. Pod를 지운 게 아니라 k3s 자체를 내렸다 — Argo `selfHeal`이 `scale 0`을 되돌리므로 클러스터 안에서 내리는 건 무의미하고, 선언형 리소스는 k3s가 다시 뜨면 컨트롤러가 알아서 재생성한다.
+
+| 대상 | 휴면 방법 | 상태 보존 위치 |
+|---|---|---|
+| k3s(linenb·argocd·envoy-gateway·kube-system) | `orb config set k8s.enable false` → `orb stop && orb start` | k3s 데이터 + PVC `data-mysql-0`(local-path). **설정 화면의 Reset은 절대 누르지 말 것**(PVC 포함 전부 삭제) |
+| `jenkins`(8090/50000) | `docker stop jenkins` | 볼륨 `jenkins_home` |
+| `registry`(5050) | `docker stop registry` + `docker update --restart=unless-stopped registry` | 볼륨 `registry-data` |
+
+Jenkins까지 세운 이유: pollSCM 2분이라 살려두면 kind 실습 중 lineup3 push에 빌드·레지스트리 push·매니페스트 commit이 클러스터 없이도 일어난다.
+
+**복구 순서**
+
+```bash
+orb config set k8s.enable true && orb stop && orb start
+kubectl config use-context orbstack        # kind가 current-context를 kind-<이름>으로 바꿔 놓음
+kubectl get nodes                          # Ready 대기
+kubectl get pods -A                        # mysql → backend probe 통과까지 1~2분
+kubectl get application -n argocd          # Synced / Healthy
+kubectl get gateway -n linenb              # ADDRESS(192.168.139.2) 바뀌었는지 확인
+docker start registry jenkins
+git pull --ff-only                         # 태그의 진실은 kustomization.yaml — 작업 전 동기화
+```
+
+kind와 겹치는 지점은 kubeconfig 컨텍스트뿐. kind 노드는 일반 Docker 컨테이너(`<이름>-control-plane`)라 `kind delete cluster`로 정리되고, kind 로컬 레지스트리 예제 포트(5001)는 5050·8090과 충돌하지 않는다.
 
 # 모니터링 ====
 watch -d 'kubectl get pods,deploy,svc; echo; echo "── envoy-gateway-system ──"; kubectl get pods,svc -n envoy-gateway-system; echo; echo "── Gateway API ──"; kubectl get gatewayclass,gateway,httproute'
